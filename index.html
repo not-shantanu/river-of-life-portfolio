@@ -3,385 +3,118 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>River of Life — Taste Board</title>
+    <title>Shantanu — River of Life · Taste Board v0.2</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@300..700&family=JetBrains+Mono:wght@400;500&family=Syne:wght@500..800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Geist+Mono:wght@400;500&family=Shantell+Sans:wght@400;600&family=Unbounded:wght@500;700;800&display=swap"
       rel="stylesheet"
     />
   </head>
-  <body>
-    <div class="grain" aria-hidden="true"></div>
+  <body data-world="0" class="is-loading">
+    <canvas id="gl"></canvas>
+    <div id="labels"></div>
 
-    <header class="topbar mono">
-      <a href="#top" class="brand">River of Life · Taste Board v1</a>
-      <nav>
-        <a href="#metaphor">Metaphor</a>
-        <a href="#directions">Directions</a>
-        <a href="#palette">Palette</a>
-        <a href="#type">Type</a>
-        <a href="#stack">Stack</a>
-        <a href="#awards">Awards</a>
-        <a href="#picks" class="nav-picks">Your picks <span class="pick-count">0</span></a>
-      </nav>
-    </header>
-
-    <main id="top">
-      <!-- HERO: the river itself -->
-      <section class="hero">
-        <div class="hero-sticky">
-          <canvas id="river" aria-label="A river of light flowing through a contour-line landscape"></canvas>
-          <div class="hero-intro">
-            <p class="mono eyebrow">A portfolio taste board for Shantanu</p>
-            <h1 class="display hero-title">A life,<br /><em>told as a river.</em></h1>
-            <p class="lede">
-              Scroll to travel downstream. Everything on this page runs live. Keep what moves you, drop what doesn't,
-              and the river becomes the site.
-            </p>
-          </div>
-          <div class="chapter" aria-live="polite">
-            <span class="mono chapter-num"></span>
-            <h2 class="chapter-name display"></h2>
-            <p class="chapter-desc"></p>
-          </div>
-          <ol class="chapter-rail mono"></ol>
-          <div class="scroll-hint mono">Scroll to flow ↓</div>
-          <div class="hero-pick" data-pick="river-journey" data-title="The river journey (hero)">
-            <span class="mono">This hero →</span>
-            <button data-v="keep">Keep</button><button data-v="maybe">Maybe</button><button data-v="drop">Drop</button>
-          </div>
+    <div class="ui">
+      <header class="ui-top">
+        <div class="mark">
+          <span class="logo">SHANTANU</span>
+          <span class="mono meta">© 2026<br />RIVER OF LIFE — TASTE BOARD v0.2</span>
         </div>
+        <button class="mono bracket" data-open-brief>////// BRIEF</button>
+      </header>
+
+      <section class="title title-frozen" data-title="0">
+        <p class="mono dim" data-scramble>WORLD 01 / 02 — DIRECTION A</p>
+        <h1>FROZEN<br />RIVER</h1>
+        <p class="mono sub">
+          Memories kept in ice. Each block holds an object from one chapter of my life. Scroll to descend, click a block
+          to thaw it.
+        </p>
       </section>
 
-      <!-- METAPHOR -->
-      <section id="metaphor" class="section">
-        <div class="section-head">
-          <p class="mono eyebrow">01 — The metaphor</p>
-          <h2 class="display split">Seven stretches of water.<br /><em>Seven chapters of a life.</em></h2>
-          <p class="lede">
-            The analogy should drive everything: camera, sound, colour, pacing, even scroll physics. Each stretch of
-            the river has its own behaviour, so the visitor <em>feels</em> the chapter before they read it.
-          </p>
-        </div>
-        <div class="stages">
-          <article class="stage" data-reveal>
-            <span class="mono stage-num">01</span>
-            <h3>Source</h3>
-            <p class="stage-life">Where you were born. The place, the people, the first sounds.</p>
-            <p class="stage-site">A single spring of light in total darkness, which doubles as the loader. The cursor is a drop of water, and the first click starts the flow and the ambient sound.</p>
-          </article>
-          <article class="stage" data-reveal>
-            <span class="mono stage-num">02</span>
-            <h3>Stream</h3>
-            <p class="stage-life">Childhood. What you made with your hands, the streets you knew.</p>
-            <p class="stage-site">Narrow, close and playful, with the camera low to the water. Childhood photos appear as reflections that ripple when you move.</p>
-          </article>
-          <article class="stage" data-reveal>
-            <span class="mono stage-num">03</span>
-            <h3>Tributaries</h3>
-            <p class="stage-life">Influences: people, books, games, films and places that joined your flow.</p>
-            <p class="stage-site">Side streams pour in from the banks, one for each influence. Hover one to see what it carried in.</p>
-          </article>
-          <article class="stage" data-reveal>
-            <span class="mono stage-num">04</span>
-            <h3>Rapids</h3>
-            <p class="stage-life">The hard years. The turbulence that shaped you.</p>
-            <p class="stage-site">The only loud chapter: faster current, camera shake, chromatic split and broken type. Restraint everywhere else is what makes this land.</p>
-          </article>
-          <article class="stage" data-reveal>
-            <span class="mono stage-num">05</span>
-            <h3>Confluence</h3>
-            <p class="stage-life">Finding design. Two streams becoming one.</p>
-            <p class="stage-site">Liquid forms merge, the water calms, and colour arrives in the palette for the first time. This is the emotional turn of the site.</p>
-          </article>
-          <article class="stage" data-reveal>
-            <span class="mono stage-num">06</span>
-            <h3>Delta</h3>
-            <p class="stage-life">What you do now. Many channels, many projects.</p>
-            <p class="stage-site">The river splits into channels, and each channel leads to a case study. This is where the work will eventually live, without being the point.</p>
-          </article>
-          <article class="stage" data-reveal>
-            <span class="mono stage-num">07</span>
-            <h3>Ocean</h3>
-            <p class="stage-life">Where you're heading. The open horizon.</p>
-            <p class="stage-site">The camera rises above the water for the first time. Wide, quiet and open, ending on contact details and what's next.</p>
-          </article>
-        </div>
+      <section class="title title-ink" data-title="1">
+        <p class="tag">World 02 / 02 — Direction B</p>
+        <h1>Ink Town</h1>
+        <p class="note">The town that taught me how to look. Drawn from memory, one ink line at a time.</p>
       </section>
 
-      <!-- DIRECTIONS -->
-      <section id="directions" class="section">
-        <div class="section-head">
-          <p class="mono eyebrow">02 — Visual directions</p>
-          <h2 class="display split">Six ways to make the river<br /><em>three-dimensional, with intent.</em></h2>
-          <p class="lede">
-            Each one is live, so move your cursor over it. Every direction comes with the feeling it creates, where it
-            belongs in your story, and how it's built. Mark each one Keep, Maybe or Drop.
-          </p>
+      <footer class="ui-bottom">
+        <button class="mono sound">SOUND: OFF</button>
+        <nav class="mono worlds">
+          <button data-go="0">01 FROZEN RIVER</button>
+          <span class="track"><i></i></span>
+          <button data-go="1">02 INK TOWN</button>
+        </nav>
+        <div class="mono verdict" data-verdict>
+          <span class="dim">THIS WORLD</span>
+          <button data-v="keep">KEEP</button><button data-v="maybe">MAYBE</button><button data-v="drop">DROP</button>
         </div>
+      </footer>
+      <p class="mono hint">SCROLL ↓</p>
+    </div>
 
-        <article class="direction" data-reveal>
-          <div class="direction-media"><canvas id="glass"></canvas></div>
-          <div class="direction-copy">
-            <p class="mono eyebrow">A · Liquid memory</p>
-            <h3 class="display">Memories as river stones.</h3>
-            <p><strong>Feeling:</strong> Precious and tactile. Something smoothed by years of water.</p>
-            <p><strong>In your story:</strong> Each memory is a glass pebble on the riverbed. Pick one up and it refracts a photo from that year, warped like light through water.</p>
-            <p class="mono tech">MeshPhysicalMaterial · transmission · dispersion · iridescence · HDR environment</p>
-            <div class="pick" data-pick="liquid-memory" data-title="A · Liquid memory (glass stones)"><button data-v="keep">Keep</button><button data-v="maybe">Maybe</button><button data-v="drop">Drop</button></div>
-          </div>
-        </article>
+    <aside class="memory mono" aria-hidden="true">
+      <button class="bracket close" data-close-memory>CLOSE</button>
+      <p class="dim">////// <span class="m-id"></span></p>
+      <h2 class="m-title"></h2>
+      <p class="dim m-meta"></p>
+      <p class="m-prompt"></p>
+      <p class="dim m-note">/// Your story replaces this prompt. Rough voice notes are fine, and I'll shape them.</p>
+    </aside>
 
-        <article class="direction flip" data-reveal>
-          <div class="direction-media">
-            <canvas id="morph"></canvas>
-            <span class="mono morph-label"></span>
-            <span class="mono media-hint">Click to advance</span>
-          </div>
-          <div class="direction-copy">
-            <p class="mono eyebrow">B · Memory particles</p>
-            <h3 class="display">One substance, many forms.</h3>
-            <p><strong>Feeling:</strong> Continuity. You're the same water, just in different shapes.</p>
-            <p><strong>In your story:</strong> The same 14,000 particles become a seed, your home, a pencil, a screen, then the ocean. This is the transition system between chapters.</p>
-            <p class="mono tech">Surface sampling · GPU morph · curl-noise swirl · GSAP-timed transitions</p>
-            <div class="pick" data-pick="memory-particles" data-title="B · Memory particles (morphing forms)"><button data-v="keep">Keep</button><button data-v="maybe">Maybe</button><button data-v="drop">Drop</button></div>
-          </div>
-        </article>
+    <aside class="brief mono" aria-hidden="true">
+      <button class="bracket close" data-close-brief>CLOSE</button>
+      <div class="brief-scroll">
+        <p class="dim">////// BRIEF</p>
+        <h2>A life, told as a river.</h2>
+        <p>
+          Seven chapters: Source, Stream, Tributaries, Rapids, Confluence, Delta, Ocean. This board shows two worlds
+          built to the bar set by Igloo Inc (abeto × Bureaux, Awwwards Site of the Year 2024) and Messenger (abeto).
+          Move through both, then mark the ingredients below.
+        </p>
 
-        <article class="direction" data-reveal>
-          <div class="direction-media"><canvas id="confluence"></canvas><span class="mono media-hint">Your cursor is a stream</span></div>
-          <div class="direction-copy">
-            <p class="mono eyebrow">C · Confluence</p>
-            <h3 class="display">Where two streams become one.</h3>
-            <p><strong>Feeling:</strong> Organic, alive and a little hypnotic. Things that want to merge.</p>
-            <p><strong>In your story:</strong> The "how I found design" moment. Your cursor is one stream, and the forms reach for it and fuse with it.</p>
-            <p class="mono tech">Raymarched signed distance fields · smooth-union · fresnel iridescence · pure fragment shader</p>
-            <div class="pick" data-pick="confluence" data-title="C · Confluence (raymarched liquid)"><button data-v="keep">Keep</button><button data-v="maybe">Maybe</button><button data-v="drop">Drop</button></div>
-          </div>
-        </article>
-
-        <article class="direction flip" data-reveal>
-          <div class="direction-media"><canvas id="topo"></canvas><span class="mono media-hint">Cursor is a lens</span></div>
-          <div class="direction-copy">
-            <p class="mono eyebrow">D · Topography of home</p>
-            <h3 class="display">A map drawn from memory.</h3>
-            <p><strong>Feeling:</strong> Cartographic and intimate, like an old survey map of your hometown.</p>
-            <p><strong>In your story:</strong> The "where I grew up" chapter, and a navigation system for the whole site. The pulsing pin is home. Built from real elevation data of your town, it becomes unmistakably yours.</p>
-            <p class="mono tech">Procedural or real elevation data · derivative-based contour lines · shader lens</p>
-            <div class="pick" data-pick="topography" data-title="D · Topography of home (contour map)"><button data-v="keep">Keep</button><button data-v="maybe">Maybe</button><button data-v="drop">Drop</button></div>
-          </div>
-        </article>
-
-        <article class="direction" data-reveal>
-          <div class="direction-media"><canvas id="ink"></canvas><span class="mono media-hint">Stir the water</span></div>
-          <div class="direction-copy">
-            <p class="mono eyebrow">E · Ink in water</p>
-            <h3 class="display">The texture of time passing.</h3>
-            <p><strong>Feeling:</strong> Painterly, slow and atmospheric. More film than interface.</p>
-            <p><strong>In your story:</strong> A background atmosphere that shifts its palette per chapter: cold and murky in the rapids, warm in the confluence. It also works as transition wipes between pages.</p>
-            <p class="mono tech">Domain-warped fractal noise · cursor displacement · palette per chapter</p>
-            <div class="pick" data-pick="ink" data-title="E · Ink in water (atmosphere)"><button data-v="keep">Keep</button><button data-v="maybe">Maybe</button><button data-v="drop">Drop</button></div>
-          </div>
-        </article>
-
-        <article class="direction flip kinetic-wrap" data-reveal>
-          <div class="direction-media kinetic">
-            <p class="kinetic-line display">I grew up</p>
-            <p class="kinetic-line display"><em>beside water.</em></p>
-            <p class="mono kinetic-role">I am a <span class="scramble">designer</span></p>
-          </div>
-          <div class="direction-copy">
-            <p class="mono eyebrow">F · Kinetic type</p>
-            <h3 class="display">Words that move like current.</h3>
-            <p><strong>Feeling:</strong> Editorial and confident. The 3D world gets a voice.</p>
-            <p><strong>In your story:</strong> Your story is told in your words, set big and moving with the water. Type is half of every award-winning site, and it's where the GSAP showcase pays attention.</p>
-            <p class="mono tech">GSAP SplitText · ScrambleText · staggered sine timing · masked line reveals</p>
-            <div class="pick" data-pick="kinetic-type" data-title="F · Kinetic type"><button data-v="keep">Keep</button><button data-v="maybe">Maybe</button><button data-v="drop">Drop</button></div>
-          </div>
-        </article>
-
-        <article class="direction splat" data-reveal>
-          <div class="direction-media splat-media">
-            <div class="splat-dots" aria-hidden="true"></div>
-            <p class="mono">Needs your capture: no demo yet</p>
-          </div>
-          <div class="direction-copy">
-            <p class="mono eyebrow">G · The real place · strongest personal idea</p>
-            <h3 class="display">Your actual hometown, in 3D.</h3>
-            <p><strong>Feeling:</strong> Undeniably personal. Nobody else can have this.</p>
-            <p><strong>In your story:</strong> Walk around your childhood street, the river bank or your school with your phone. Turn the footage into a <em>Gaussian splat</em>, a photoreal 3D capture that renders in the browser, and fly the camera into the real place during the Source and Stream chapters.</p>
-            <p class="mono tech">Phone capture (Polycam, Luma, Scaniverse) · Gaussian splat renderer for Three.js · blend into stylised world</p>
-            <div class="pick" data-pick="gaussian-splat" data-title="G · Real hometown as Gaussian splat"><button data-v="keep">Keep</button><button data-v="maybe">Maybe</button><button data-v="drop">Drop</button></div>
-          </div>
-        </article>
-      </section>
-
-      <!-- PALETTE -->
-      <section id="palette" class="section">
-        <div class="section-head">
-          <p class="mono eyebrow">03 — Palette</p>
-          <h2 class="display split">Colour as<br /><em>time of day on the water.</em></h2>
-        </div>
-        <div class="palettes">
-          <div class="palette" data-reveal>
-            <div class="swatches">
-              <span style="--c: #07090c">#07090C<br />Night</span>
-              <span style="--c: #0e1a22">#0E1A22<br />Deep</span>
-              <span style="--c: #2c5a63">#2C5A63<br />River</span>
-              <span style="--c: #c9a46a">#C9A46A<br />Lantern</span>
-              <span style="--c: #e9e4d8">#E9E4D8<br />Foam</span>
-            </div>
-            <div class="palette-foot"><h3>Night River</h3><p>Dark, warm and cinematic. It's the palette this page uses.</p>
-              <div class="pick" data-pick="palette-night" data-title="Palette · Night River"><button data-v="keep">Keep</button><button data-v="maybe">Maybe</button><button data-v="drop">Drop</button></div></div>
-          </div>
-          <div class="palette" data-reveal>
-            <div class="swatches">
-              <span style="--c: #14110f">#14110F<br />Soil</span>
-              <span style="--c: #3b2a20">#3B2A20<br />Silt</span>
-              <span style="--c: #7a5236">#7A5236<br />Clay</span>
-              <span style="--c: #a8b59a">#A8B59A<br />Moss</span>
-              <span style="--c: #f1e7d6">#F1E7D6<br />Paper</span>
-            </div>
-            <div class="palette-foot"><h3>Riverbank Earth</h3><p>Earthy and handmade, like a sketchbook.</p>
-              <div class="pick" data-pick="palette-earth" data-title="Palette · Riverbank Earth"><button data-v="keep">Keep</button><button data-v="maybe">Maybe</button><button data-v="drop">Drop</button></div></div>
-          </div>
-          <div class="palette" data-reveal>
-            <div class="swatches">
-              <span style="--c: #0b1020">#0B1020<br />Pre-dawn</span>
-              <span style="--c: #2b3a67">#2B3A67<br />Dusk</span>
-              <span style="--c: #7fa7d9">#7FA7D9<br />Mist</span>
-              <span style="--c: #f2b8a0">#F2B8A0<br />First light</span>
-              <span style="--c: #f7f5f0">#F7F5F0<br />Snow</span>
-            </div>
-            <div class="palette-foot"><h3>Glacier Dawn</h3><p>Cool, hopeful and airy. It suits the Ocean chapter.</p>
-              <div class="pick" data-pick="palette-dawn" data-title="Palette · Glacier Dawn"><button data-v="keep">Keep</button><button data-v="maybe">Maybe</button><button data-v="drop">Drop</button></div></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- TYPE -->
-      <section id="type" class="section">
-        <div class="section-head">
-          <p class="mono eyebrow">04 — Typography</p>
-          <h2 class="display split">The voice<br /><em>of the river.</em></h2>
-        </div>
-        <div class="types">
-          <div class="type-card" data-reveal>
-            <p class="type-sample" style="font-family: 'Instrument Serif', serif">Where the <em>water</em> took me.</p>
-            <p class="type-body" style="font-family: 'Inter Tight', sans-serif">Instrument Serif + Inter Tight. Editorial, quiet and literary, with the italic doing the emotional work.</p>
-            <div class="pick" data-pick="type-instrument" data-title="Type · Instrument Serif + Inter Tight"><button data-v="keep">Keep</button><button data-v="maybe">Maybe</button><button data-v="drop">Drop</button></div>
-          </div>
-          <div class="type-card" data-reveal>
-            <p class="type-sample" style="font-family: 'Fraunces', serif; font-weight: 350">Where the <em>water</em> took me.</p>
-            <p class="type-body" style="font-family: 'Inter Tight', sans-serif">Fraunces + Inter Tight. Soft, warm and slightly old-world. It feels like a memoir.</p>
-            <div class="pick" data-pick="type-fraunces" data-title="Type · Fraunces + Inter Tight"><button data-v="keep">Keep</button><button data-v="maybe">Maybe</button><button data-v="drop">Drop</button></div>
-          </div>
-          <div class="type-card" data-reveal>
-            <p class="type-sample" style="font-family: 'Syne', sans-serif; font-weight: 700; letter-spacing: -0.03em">WHERE THE WATER TOOK ME.</p>
-            <p class="type-body" style="font-family: 'Inter Tight', sans-serif">Syne + Inter Tight. Loud, contemporary and very common on award sites. Bold, but less personal.</p>
-            <div class="pick" data-pick="type-syne" data-title="Type · Syne + Inter Tight"><button data-v="keep">Keep</button><button data-v="maybe">Maybe</button><button data-v="drop">Drop</button></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- STACK -->
-      <section id="stack" class="section">
-        <div class="section-head">
-          <p class="mono eyebrow">05 — Beyond "just Three.js"</p>
-          <h2 class="display split">The 2026 toolkit<br /><em>for worlds that win.</em></h2>
-          <p class="lede">What separates award winners from Three.js demos is a pipeline more than a library: authored assets, GPU compute, choreography, sound and ruthless performance work.</p>
-        </div>
-        <div class="stack">
-          <div class="stack-item" data-reveal><h3>Three.js WebGPU + TSL</h3><p>The new renderer and node-based shading language. You write shaders once, they compile to WebGPU or WebGL, and you get compute shaders. That makes a million-particle river possible.</p></div>
-          <div class="stack-item" data-reveal><h3>GPU compute particles</h3><p>The river, rain and tributaries are simulated on the GPU with curl noise and flow fields, so the water behaves rather than just animates.</p></div>
-          <div class="stack-item" data-reveal><h3>Gaussian splatting</h3><p>Photoreal captures of real places from a phone video. It's the single most personal 3D technique available right now.</p></div>
-          <div class="stack-item" data-reveal><h3>Blender → glTF pipeline</h3><p>Hand-modelled hero objects (your pencil, your house) with baked lighting, compressed with Draco or Meshopt geometry and KTX2 textures. Authored assets are what make a site feel like it has taste.</p></div>
-          <div class="stack-item" data-reveal><h3>GSAP ScrollTrigger + Lenis</h3><p>Scroll becomes the current. Smooth scroll, pinned chapters, scrubbed camera paths and SplitText reveals. All GSAP plugins are now free.</p></div>
-          <div class="stack-item" data-reveal><h3>Theatre.js</h3><p>A visual keyframe editor for camera moves and lighting, so the cinematography is directed rather than coded by guesswork.</p></div>
-          <div class="stack-item" data-reveal><h3>Post-processing, with restraint</h3><p>Bloom, depth of field, film grain and chromatic aberration, with heavy effects saved for the Rapids chapter only.</p></div>
-          <div class="stack-item" data-reveal><h3>Spatial sound</h3><p>A river ambience whose pitch and volume follow scroll speed, plus a mute toggle. Sound is one of the most underused award multipliers.</p></div>
-          <div class="stack-item" data-reveal><h3>Performance as craft</h3><p>GPU-tier detection, adaptive resolution, reduced-motion and mobile fallbacks, and load times kept under budget. The Developer award judges this.</p></div>
-        </div>
-      </section>
-
-      <!-- REFERENCES -->
-      <section id="references" class="section">
-        <div class="section-head">
-          <p class="mono eyebrow">06 — Study these</p>
-          <h2 class="display split">Reference worlds<br /><em>and what to steal from each.</em></h2>
-        </div>
-        <ul class="refs">
-          <li data-reveal><a href="https://igloo.inc" target="_blank" rel="noopener">Igloo Inc ↗</a><p>One coherent 3D world, a crystalline material language and sound design. It shows how far a single material idea can go.</p></li>
-          <li data-reveal><a href="https://bruno-simon.com" target="_blank" rel="noopener">Bruno Simon ↗</a><p>A personal portfolio as a playable world. Personality beats polish.</p></li>
-          <li data-reveal><a href="https://lusion.co" target="_blank" rel="noopener">Lusion ↗</a><p>Tactile, physics-driven interaction. Things react to you like real matter.</p></li>
-          <li data-reveal><a href="https://activetheory.net" target="_blank" rel="noopener">Active Theory ↗</a><p>Cinematic WebGL with transitions that feel like camera cuts in a film.</p></li>
-          <li data-reveal><a href="https://immersive-g.com" target="_blank" rel="noopener">Immersive Garden ↗</a><p>Luxury pacing, restraint and typography sitting inside 3D.</p></li>
-          <li data-reveal><a href="https://messenger.abeto.co" target="_blank" rel="noopener">Messenger by Abeto ↗</a><p>A tiny, charming world. Small and handmade beats big and generic.</p></li>
-          <li data-reveal><a href="https://gsap.com/showcase/" target="_blank" rel="noopener">GSAP Showcase ↗</a><p>The bar for motion choreography, and where you want to end up.</p></li>
-          <li data-reveal><a href="https://www.awwwards.com/websites/three-js/" target="_blank" rel="noopener">Awwwards · Three.js sites ↗</a><p>Sort by Site of the Day and study the pacing of the winners, not just their effects.</p></li>
-          <li data-reveal><a href="https://tympanus.net/codrops/" target="_blank" rel="noopener">Codrops ↗</a><p>Technique tutorials for nearly every effect on this page.</p></li>
+        <p class="dim">/// INGREDIENTS</p>
+        <ul class="ingredients">
+          <li data-pick="ice-objects" data-title="Memory objects frozen in ice blocks"><span>Memory objects frozen in ice blocks</span><i><button data-v="keep">K</button><button data-v="maybe">M</button><button data-v="drop">D</button></i></li>
+          <li data-pick="crystal-growth" data-title="Procedural crystal growth inside the ice"><span>Procedural crystal growth inside the ice</span><i><button data-v="keep">K</button><button data-v="maybe">M</button><button data-v="drop">D</button></i></li>
+          <li data-pick="cold-palette" data-title="Cold blue-grey palette, one warm light"><span>Cold blue-grey palette, one warm light</span><i><button data-v="keep">K</button><button data-v="maybe">M</button><button data-v="drop">D</button></i></li>
+          <li data-pick="instrument-ui" data-title="Instrument UI: mono type, brackets, leader lines"><span>Instrument UI: mono type, brackets, leader lines</span><i><button data-v="keep">K</button><button data-v="maybe">M</button><button data-v="drop">D</button></i></li>
+          <li data-pick="ice-transition" data-title="Ice-crack chromatic transition"><span>Ice-crack chromatic transition</span><i><button data-v="keep">K</button><button data-v="maybe">M</button><button data-v="drop">D</button></i></li>
+          <li data-pick="diorama" data-title="Floating hometown diorama"><span>Floating hometown diorama</span><i><button data-v="keep">K</button><button data-v="maybe">M</button><button data-v="drop">D</button></i></li>
+          <li data-pick="ink-outlines" data-title="Cel shading with broken ink outlines"><span>Cel shading with broken ink outlines</span><i><button data-v="keep">K</button><button data-v="maybe">M</button><button data-v="drop">D</button></i></li>
+          <li data-pick="paper-ui" data-title="Paper-card UI, handwritten notes"><span>Paper-card UI, handwritten notes</span><i><button data-v="keep">K</button><button data-v="maybe">M</button><button data-v="drop">D</button></i></li>
+          <li data-pick="paper-boat" data-title="Paper boat that travels between worlds"><span>Paper boat that travels between worlds</span><i><button data-v="keep">K</button><button data-v="maybe">M</button><button data-v="drop">D</button></i></li>
+          <li data-pick="sound" data-title="Generative ambient sound"><span>Generative ambient sound</span><i><button data-v="keep">K</button><button data-v="maybe">M</button><button data-v="drop">D</button></i></li>
         </ul>
-      </section>
 
-      <!-- AWARDS -->
-      <section id="awards" class="section">
-        <div class="section-head">
-          <p class="mono eyebrow">07 — The award brief</p>
-          <h2 class="display split">What the juries<br /><em>actually score.</em></h2>
-        </div>
-        <div class="awards">
-          <div class="award" data-reveal><span class="award-pct display">40%</span><h3>Design</h3><p>Visual taste, coherence and typography. One idea executed with total consistency.</p></div>
-          <div class="award" data-reveal><span class="award-pct display">30%</span><h3>Usability</h3><p>Navigable, readable and fast. A visitor should be able to skip to the work in one click.</p></div>
-          <div class="award" data-reveal><span class="award-pct display">20%</span><h3>Creativity</h3><p>A concept nobody else could make. Your life story is the unfair advantage here.</p></div>
-          <div class="award" data-reveal><span class="award-pct display">10%</span><h3>Content</h3><p>Real writing, real photos, real places. Placeholder copy gets punished.</p></div>
-        </div>
-        <p class="note mono">Awwwards weighting as commonly published, so verify on the submission page. Aim for Site of the Day plus the Developer award, then the GSAP showcase, FWA and CSS Design Awards.</p>
-      </section>
-
-      <!-- STORY PROMPTS -->
-      <section id="story" class="section">
-        <div class="section-head">
-          <p class="mono eyebrow">08 — Your homework</p>
-          <h2 class="display split">Fill the river.<br /><em>Answer these in your own words.</em></h2>
-          <p class="lede">The visuals only work if the content is specific. Rough voice notes are fine.</p>
-        </div>
-        <ol class="prompts">
-          <li data-reveal><span class="mono">Source</span>Where were you born? Describe one sound, one smell and one view from your childhood home.</li>
-          <li data-reveal><span class="mono">Stream</span>What did you make as a kid? What got you in trouble, and what were you proud of?</li>
-          <li data-reveal><span class="mono">Tributaries</span>Name 5 to 8 influences, whether people, games, films, books or places, and what each one gave you.</li>
-          <li data-reveal><span class="mono">Rapids</span>What was the hardest stretch? What did it change in you? Share only what you're comfortable with.</li>
-          <li data-reveal><span class="mono">Confluence</span>The exact moment design clicked. Where were you, and what were you looking at?</li>
-          <li data-reveal><span class="mono">Delta</span>What do you do now? Pick 3 to 5 projects that best show how you think.</li>
-          <li data-reveal><span class="mono">Ocean</span>Where are you heading? What kind of work, people and places?</li>
-          <li data-reveal><span class="mono">Assets</span>Old photos, sketches, a phone walk-through of your hometown street, and 30 seconds of real river or street sound.</li>
+        <p class="dim">/// STORY — ANSWER IN YOUR OWN WORDS</p>
+        <ol class="story">
+          <li><b>Source</b> Where were you born? One sound, one smell, one view.</li>
+          <li><b>Stream</b> What did you make as a kid, and what got you in trouble?</li>
+          <li><b>Tributaries</b> 5 to 8 people, places, games, films or books, and what each gave you.</li>
+          <li><b>Rapids</b> The hardest stretch, and what it changed. Only what you're comfortable sharing.</li>
+          <li><b>Confluence</b> The moment design clicked. Where were you?</li>
+          <li><b>Delta</b> 3 to 5 projects that show how you think.</li>
+          <li><b>Ocean</b> Where you're heading.</li>
+          <li><b>Assets</b> Old photos, sketches, a phone walk-through of your street, 30 seconds of real sound.</li>
         </ol>
-      </section>
 
-      <!-- PICKS -->
-      <section id="picks" class="section picks">
-        <div class="section-head">
-          <p class="mono eyebrow">09 — Your board</p>
-          <h2 class="display split">What you kept.</h2>
-          <p class="lede">Your choices save in this browser. When you're done, copy them and paste them into a new chat with me, and I'll turn them into the art direction and build plan for the real site.</p>
+        <div class="brief-actions">
+          <button class="bracket" data-copy>COPY MY PICKS</button>
+          <span class="dim copy-status"></span>
         </div>
-        <div class="picks-grid">
-          <div><h3 class="mono">Keep</h3><ul data-list="keep"></ul></div>
-          <div><h3 class="mono">Maybe</h3><ul data-list="maybe"></ul></div>
-          <div><h3 class="mono">Drop</h3><ul data-list="drop"></ul></div>
-        </div>
-        <div class="picks-actions">
-          <button class="btn copy-picks">Copy my picks</button>
-          <button class="btn ghost reset-picks">Reset</button>
-          <span class="mono copy-status" aria-live="polite"></span>
-        </div>
-      </section>
-    </main>
+      </div>
+    </aside>
 
-    <footer class="footer mono">
-      <span>River of Life — taste board for Shantanu</span>
-      <span>Built with Three.js · GSAP · Lenis</span>
-    </footer>
+    <div class="loader mono">
+      <p class="load-bar">-=+=---==</p>
+      <p class="load-text dim">PRESSING MEMORIES INTO ICE</p>
+      <div class="enter">
+        <button class="bracket" data-enter="sound">ENTER WITH SOUND</button>
+        <button class="bracket" data-enter="quiet">ENTER QUIETLY</button>
+      </div>
+    </div>
 
     <script type="module" src="/src/main.js"></script>
   </body>
