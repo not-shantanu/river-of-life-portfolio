@@ -44,7 +44,7 @@ function canopy(blobs, center, seed) {
 }
 
 function trunk(height, r0, r1, lean = 0) {
-  const g = new THREE.CylinderGeometry(r1, r0, height, 7, 4, true);
+  const g = new THREE.CylinderGeometry(r1, r0, height, 12, 6, true);
   g.translate(0, height / 2, 0);
   const p = g.attributes.position;
   for (let k = 0; k < p.count; k++) {

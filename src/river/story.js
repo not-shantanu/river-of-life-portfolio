@@ -8,11 +8,12 @@ export const CHAPTERS = [
     numeral: '01',
     title: 'Childhood',
     event: 'Where the river starts',
-    place: 'Hometown', // TODO: real town name
-    years: '19XX — 20XX', // TODO
+    place: 'Hometown',
+    years: '19XX — 20XX',
     line: 'A house by the hills. Notebooks fuller than homework.',
     side: 1,
     world: 'childhood',
+    enterable: true,
     docks: [
       { id: 'personal', label: 'HOME', hint: 'The house, the street, the people' },
       { id: 'work', label: 'FIRST MARKS', hint: 'Drawing in the margins' },
@@ -20,15 +21,16 @@ export const CHAPTERS = [
   },
   {
     id: 'pune',
-    t: 0.34,
+    t: 0.3,
     numeral: '02',
     title: 'Pune',
     event: 'Leaving home · learning hard',
     place: 'Pune',
-    years: '20XX — 20XX', // TODO
+    years: '20XX — 20XX',
     line: 'Monsoon, red earth, and more rocks than expected.',
     side: -1,
     world: 'pune',
+    enterable: true,
     docks: [
       { id: 'personal', label: 'ROOMS', hint: 'Friends, nights, independence' },
       { id: 'work', label: 'CRAFT', hint: 'When design started to hurt in a good way' },
@@ -36,15 +38,16 @@ export const CHAPTERS = [
   },
   {
     id: 'mumbai',
-    t: 0.62,
+    t: 0.52,
     numeral: '03',
     title: 'Mumbai',
     event: 'Tide and pressure',
     place: 'Mumbai',
-    years: '20XX — 20XX', // TODO
+    years: '20XX — 20XX',
     line: 'The river met the tide and learned to move fast.',
     side: 1,
     world: 'mumbai',
+    enterable: true,
     docks: [
       { id: 'personal', label: 'CITY', hint: 'Crowds, trains, the long walk home' },
       { id: 'work', label: 'STUDIO', hint: 'First real work under real light' },
@@ -52,26 +55,39 @@ export const CHAPTERS = [
   },
   {
     id: 'hyderabad',
-    t: 0.88,
+    t: 0.72,
     numeral: '04',
     title: 'Hyderabad',
     event: 'Now · warmer light',
     place: 'Hyderabad',
-    years: '20XX — now', // TODO
+    years: '20XX — now',
     line: 'Slower water. Clearer craft. Still flowing.',
     side: -1,
     world: 'hyderabad',
+    enterable: true,
     docks: [
       { id: 'personal', label: 'LIFE', hint: 'What home means now' },
       { id: 'work', label: 'PRACTICE', hint: 'The work that carries my name' },
     ],
   },
+  {
+    id: 'ocean',
+    t: 0.94,
+    numeral: '05',
+    title: 'The Ocean',
+    event: 'Where the river ends',
+    place: 'Open water',
+    years: '—',
+    line: 'Everything I carried arrives here — and keeps going.',
+    side: 1,
+    world: null,
+    enterable: false,
+    docks: [{ id: 'horizon', label: 'HORIZON', hint: 'What comes next' }],
+  },
 ];
 
-// Mood per chapter: sky, light, fog, and the colours the land is painted with.
 export const MOODS = [
   {
-    // Childhood — soft morning hills
     skyTop: '#7fa9c9',
     horizon: '#f3d2b0',
     fog: '#d9d6cc',
@@ -91,7 +107,6 @@ export const MOODS = [
     tree: '#3f6f2f',
   },
   {
-    // Pune — monsoon grey-green, red earth
     skyTop: '#6e7c86',
     horizon: '#b9c4bf',
     fog: '#a9b5b0',
@@ -111,7 +126,6 @@ export const MOODS = [
     tree: '#285c2c',
   },
   {
-    // Mumbai — warm evening, readable sky (no crushed navy dome)
     skyTop: '#5a6f9a',
     horizon: '#f0b68a',
     fog: '#c9b4a8',
@@ -131,7 +145,6 @@ export const MOODS = [
     tree: '#2f5532',
   },
   {
-    // Hyderabad — warm late-day delta light
     skyTop: '#6886b8',
     horizon: '#ffd08c',
     fog: '#e8cfa6',
@@ -149,5 +162,25 @@ export const MOODS = [
     water: '#4a8a96',
     waterDeep: '#214f63',
     tree: '#4f6b30',
+  },
+  {
+    // Ocean — open horizon, deep blue, bright air
+    skyTop: '#4a7eb5',
+    horizon: '#f2d4b0',
+    fog: '#c5d5e0',
+    sun: '#ffe0b0',
+    sunI: 3.0,
+    hemiSky: '#d0e4f5',
+    hemiGround: '#6a7a6a',
+    hemiI: 1.1,
+    sunDir: [-0.4, 0.55, -0.65],
+    grassA: '#6f8a4a',
+    grassB: '#b8c86a',
+    dry: '#d0c07a',
+    sand: '#e0d0a8',
+    rock: '#7a756e',
+    water: '#2a7a96',
+    waterDeep: '#0e3a55',
+    tree: '#4a6b38',
   },
 ];

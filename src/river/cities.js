@@ -56,14 +56,15 @@ function midrise(w, h, d, wallHex, roofHex) {
 
 function lampPost(hex = '#ffb46b') {
   const g = new THREE.Group();
-  const pole = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 3.6, 8), mat('#2a2a28', 0.6, 0.2)));
+  const pole = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 3.6, 16), mat('#2a2a28', 0.6, 0.2)));
   pole.position.y = 1.8;
   g.add(pole);
-  const arm = cast(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.05, 0.05), mat('#2a2a28', 0.6, 0.2)));
+  const arm = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 10), mat('#2a2a28', 0.6, 0.2)));
+  arm.rotation.z = Math.PI / 2;
   arm.position.set(0.25, 3.45, 0);
   g.add(arm);
   const bulb = new THREE.Mesh(
-    new THREE.SphereGeometry(0.14, 12, 10),
+    new THREE.SphereGeometry(0.14, 20, 16),
     new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 1.8, roughness: 0.25 }),
   );
   bulb.position.set(0.55, 3.35, 0);

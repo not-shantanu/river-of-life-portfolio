@@ -17,6 +17,7 @@ import { createGrass } from '../river/grass.js';
 import { createFlora } from '../river/flora.js';
 import { createSky, createMotes } from '../river/sky.js';
 import { createLandmarks } from '../river/landmarks.js';
+import { createOcean } from '../river/ocean.js';
 
 export function createHub(renderer, labels) {
   const scene = new THREE.Scene();
@@ -80,6 +81,9 @@ export function createHub(renderer, labels) {
   const landmarks = createLandmarks(labels);
   scene.add(landmarks.group);
 
+  const ocean = createOcean(shared);
+  scene.add(ocean.group);
+
   const motes = createMotes(shared);
   scene.add(motes);
 
@@ -119,28 +123,24 @@ export function createHub(renderer, labels) {
     sun.intensity = mood.sunI;
   }
 
-  function cameraFor(t, outPos, outLook, bias = null) {
+  // Straight down-river camera only — never yaws toward landmarks.
+  function cameraFor(t, outPos, outLook) {
     const z = -t * LEN;
     const lookZ = z - 42;
     const x = riverX(z);
-    let lx = riverX(lookZ);
-    let ly = 1.2;
-    // Ease look toward the active city so landmarks read in frame.
-    if (bias) {
-      const k = bias.pull;
-      lx = lx * (1 - k) + bias.x * k;
-      ly = ly * (1 - k) + bias.y * k;
-    }
+    const lx = riverX(lookZ);
     let clear = 0;
     for (const ox of [-14, -7, 0, 7, 14]) {
       for (const oz of [-20, -8, 0, 12]) {
         clear = Math.max(clear, heightAt(x + ox, z + oz));
       }
     }
-    const elev = 13 + Math.min(8, clear * 0.12) + Math.sin(t * Math.PI) * 1.2;
+    // Rise a bit over the ocean mouth so the horizon reads.
+    const oceanLift = THREE.MathUtils.smoothstep(0.82, 1.0, t) * 6;
+    const elev = 13 + Math.min(8, clear * 0.12) + Math.sin(t * Math.PI) * 1.2 + oceanLift;
     outPos.set(x, elev + introLift, z + 28);
     outPos.y = Math.max(outPos.y, clear + 7.5, heightAt(outPos.x, outPos.z) + 6);
-    outLook.set(lx, ly + introLift * 0.08, lookZ);
+    outLook.set(lx, 1.0 + introLift * 0.08 - oceanLift * 0.15, lookZ);
     return z;
   }
 
@@ -170,28 +170,8 @@ export function createHub(renderer, labels) {
       shared.uTime.value = t;
       applyMood(riverT);
 
-      const preview = landmarks.nearest(-riverT * LEN + 14, 110);
-      let bias = null;
-      let closeLift = 0;
-      if (preview) {
-        const dist = Math.abs(-riverT * LEN - preview.z);
-        const pull = THREE.MathUtils.smoothstep(110, 10, dist) * 0.85;
-        bias = { x: preview.x, y: preview.y + 10, pull };
-        // Ease closer / lower when a city fills the view.
-        closeLift = THREE.MathUtils.smoothstep(80, 18, dist) * 1.5;
-      }
-
-      const camZ = cameraFor(riverT, camPos, look, bias);
-      camPos.y += closeLift;
-      if (preview && bias?.pull > 0.4) {
-        // Slide toward the bank and pull in so the arch reads head-on.
-        camPos.x = THREE.MathUtils.lerp(camPos.x, preview.x * 0.45 + riverX(camZ) * 0.55, 0.65);
-        camPos.z = THREE.MathUtils.lerp(camPos.z, preview.z + 42, 0.4);
-        look.x = THREE.MathUtils.lerp(look.x, preview.x, 0.7);
-        look.y = preview.y + 5;
-        look.z = preview.z + 2;
-      }
-      // Slow camera ease — heavy cinematic travel, not twitchy.
+      const camZ = cameraFor(riverT, camPos, look);
+      // Slow ease along the river path only (no bank turn).
       camera.position.lerp(camPos, 1 - Math.exp(-dt * 1.55));
       const lookNow = camera.userData.lookTarget ?? (camera.userData.lookTarget = look.clone());
       lookNow.lerp(look, 1 - Math.exp(-dt * 1.8));

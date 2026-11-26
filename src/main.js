@@ -106,7 +106,8 @@ const titleRiver = $('[data-title-river]');
 const titleWorld = $('[data-title-world]');
 
 function enterWorld(id) {
-  if (!entered || mode !== 'river' || !worlds[id] || panelsOpen()) return;
+  const ch = CHAPTERS.find((c) => c.id === id);
+  if (!entered || mode !== 'river' || !ch?.enterable || !worlds[id] || panelsOpen()) return;
   activeWorldId = id;
   mode = 'world';
   scroll.locked = true;
@@ -117,8 +118,7 @@ function enterWorld(id) {
   enterCta.hidden = true;
   titleRiver.hidden = true;
   titleWorld.hidden = false;
-  const ch = CHAPTERS.find((c) => c.id === id);
-  $('[data-world-num]').textContent = `WORLD ${ch.numeral} / 04 — ${ch.place.toUpperCase()}`;
+  $('[data-world-num]').textContent = `WORLD ${ch.numeral} / 05 — ${ch.place.toUpperCase()}`;
   $('[data-world-title]').textContent = ch.title;
   $('[data-world-line]').textContent = ch.line;
   scramble(titleWorld);
@@ -195,6 +195,13 @@ function updateChrome(state) {
     if (ch) {
       $('[data-cta-meta]').textContent = `CHAPTER ${ch.numeral} · ${ch.title.toUpperCase()} · ${ch.place.toUpperCase()}`;
       $('[data-cta-docks]').textContent = ch.docks.map((d) => `${d.label}: ${d.hint}`).join('  ·  ');
+      const btn = $('[data-enter-btn]');
+      if (ch.enterable) {
+        btn.hidden = false;
+        btn.textContent = 'ENTER WORLD';
+      } else {
+        btn.hidden = true;
+      }
     }
     const t = scroll.p;
     titleRiver.style.opacity = entered && t < 0.05 ? 1 - THREE.MathUtils.smoothstep(t, 0.02, 0.05) : 0;

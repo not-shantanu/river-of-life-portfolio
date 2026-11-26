@@ -21,7 +21,9 @@ export function halfWidth(z) {
   const t = progressAt(z);
   let w = 2.2 + 12 * Math.pow(smooth(0, 1, t), 1.15);
   w *= 1 - 0.35 * bump(t, 0.54, 0.05);
-  w += 7 * bump(t, 0.72, 0.07) + 10 * smooth(0.85, 1, t);
+  w += 7 * bump(t, 0.72, 0.07);
+  // Flare into the ocean mouth.
+  w += 18 * smooth(0.78, 0.92, t) + 55 * smooth(0.9, 1.0, t);
   return w;
 }
 

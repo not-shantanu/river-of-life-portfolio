@@ -136,7 +136,7 @@ export function createWater(shared) {
     uLen: shared.uLen,
   };
   const river = new THREE.Mesh(
-    ribbon(3, BOUNDS.z1 + 2, 1, 20, (z) => halfWidth(z) * 1.45 + 1.5, () => 0),
+    ribbon(3, BOUNDS.z1 + 2, 0.65, 36, (z) => halfWidth(z) * 1.45 + 1.5, () => 0),
     new THREE.ShaderMaterial({
       vertexShader: vertex,
       fragmentShader: riverFragment,

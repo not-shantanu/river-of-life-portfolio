@@ -50,32 +50,32 @@ export function createLandmarks(labels) {
     const rx = riverX(z);
     const w = halfWidth(z);
     const side = ch.side;
-    const x = rx + side * (w + 6.5);
+    // Ocean sits on the spit — closer to channel center.
+    const bankPad = ch.id === 'ocean' ? 4 : 6.5;
+    const x = rx + side * (w + bankPad);
     const y = Math.max(heightAt(x, z - 10), 0.25);
 
     const root = new THREE.Group();
-    // Place city slightly downstream so approach looks into the facade.
     root.position.set(x, y, z - 10);
+    root.rotation.y = Math.atan2(rx - x, 12);
 
-    // Face river: city local +Z should point toward channel center.
-    const toRiver = new THREE.Vector3(rx - x, 0, 12);
-    root.rotation.y = Math.atan2(toRiver.x, toRiver.z);
+    if (ch.id !== 'ocean') {
+      root.add(cityFor(ch.id));
+      const dock = pier(side);
+      dock.position.set(0, 0, 16);
+      root.add(dock);
+    }
 
-    const city = cityFor(ch.id);
-    root.add(city);
-
-    const dock = pier(side);
-    dock.position.set(0, 0, 16);
-    root.add(dock);
-
-    const hue = { childhood: '#ffb46b', pune: '#9ad0c2', mumbai: '#ff8f6b', hyderabad: '#ffd27a' }[ch.id] || '#fff';
+    const hue =
+      { childhood: '#ffb46b', pune: '#9ad0c2', mumbai: '#ff8f6b', hyderabad: '#ffd27a', ocean: '#7ec8e3' }[ch.id] ||
+      '#fff';
     const { group: lamp, light } = beacon(hue);
-    lamp.position.set(0, 0, 14);
+    lamp.position.set(0, 0, ch.id === 'ocean' ? 4 : 14);
     root.add(lamp);
 
     group.add(root);
 
-    const lift = ch.id === 'mumbai' ? 14 : ch.id === 'hyderabad' ? 13 : 7;
+    const lift = ch.id === 'mumbai' || ch.id === 'hyderabad' ? 14 : ch.id === 'ocean' ? 10 : 7;
     const anchor = new THREE.Vector3(x, y + lift, z - 10);
     const label = labels.add({
       world: 'hub',
@@ -85,7 +85,7 @@ export function createLandmarks(labels) {
         <p class="mono dim" data-scramble>CHAPTER_${ch.numeral}</p>
         <p class="l-title" data-scramble>${ch.title.toUpperCase()}</p>
         <p class="mono dim">${ch.place} · ${ch.event}</p>
-        <p class="l-cta mono">[ ENTER WORLD ]</p>
+        <p class="l-cta mono">${ch.enterable ? '[ ENTER WORLD ]' : '[ THE MOUTH ]'}</p>
       </div>`,
     });
 
