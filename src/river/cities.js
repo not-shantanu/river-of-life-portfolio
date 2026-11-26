@@ -180,23 +180,29 @@ export function puneFort(side = -1) {
   const random = rng(17);
   const stone = mat('#7a7368', 0.9);
 
-  const wall = cast(new THREE.Mesh(new THREE.BoxGeometry(22, 4.2, 1.8), stone));
+  const wall = cast(new THREE.Mesh(new THREE.BoxGeometry(22, 4.2, 1.8, 4, 2, 2), stone));
   wall.position.set(0, 2.1, -2);
   g.add(wall);
   for (let i = 0; i < 11; i++) {
-    const merlon = cast(new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.9, 2.0), stone));
+    const merlon = cast(new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.9, 2.0, 2, 1, 2), stone));
     merlon.position.set(-10 + i * 2, 4.65, -2);
     g.add(merlon);
   }
-  // Gate
-  const gateDark = cast(new THREE.Mesh(new THREE.BoxGeometry(3.6, 3.4, 2.0), mat('#2a221c')));
+  const gateDark = cast(new THREE.Mesh(new THREE.BoxGeometry(3.6, 3.4, 2.0, 2, 2, 2), mat('#2a221c')));
   gateDark.position.set(0, 1.7, -1.7);
   g.add(gateDark);
-  // Bastions
+  // Smooth arch over the gate
+  const gateArch = cast(new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.28, 12, 36, Math.PI), stone));
+  gateArch.rotation.z = Math.PI;
+  gateArch.position.set(0, 3.3, -0.7);
+  g.add(gateArch);
   for (const bx of [-11, 11]) {
-    const bast = cast(new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.4, 5.0, 10), stone));
+    const bast = cast(new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.4, 5.0, 28), stone));
     bast.position.set(bx, 2.5, -2);
     g.add(bast);
+    const cap = cast(new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 0.35, 28), stone));
+    cap.position.set(bx, 5.15, -2);
+    g.add(cap);
   }
 
   for (let i = 0; i < 12; i++) {

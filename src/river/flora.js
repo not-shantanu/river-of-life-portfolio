@@ -10,7 +10,7 @@ import { BOUNDS, heightAt, slopeAt, riverX, halfWidth, progressAt, moodAt } from
 function canopy(blobs, center, seed) {
   const random = rng(seed);
   const parts = blobs.map(([x, y, z, r]) => {
-    const g = new THREE.IcosahedronGeometry(r, 2);
+    const g = new THREE.IcosahedronGeometry(r, 3);
     const p = g.attributes.position;
     for (let k = 0; k < p.count; k++) {
       const v = new THREE.Vector3().fromBufferAttribute(p, k);

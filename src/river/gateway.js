@@ -27,16 +27,6 @@ function box(w, h, d, material, x, y, z, seg = 1) {
   return m;
 }
 
-function roundedBox(w, h, d, r, material, x, y, z) {
-  // Dense bevel via lathe-ish approximation: core + edge cylinders.
-  const g = new THREE.Group();
-  g.add(box(w - r * 2, h, d - r * 2, material, 0, 0, 0, 2));
-  g.add(box(w, h - r * 2, d - r * 2, material, 0, 0, 0, 2));
-  g.add(box(w - r * 2, h - r * 2, d, material, 0, 0, 0, 2));
-  g.position.set(x, y, z);
-  return g;
-}
-
 /** High-density Gateway of India — smooth cylinders, open arch, layered stone. */
 export function createGatewayOfIndia() {
   const g = new THREE.Group();
