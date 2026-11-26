@@ -560,7 +560,7 @@ export function createInkTown(renderer, labels) {
   ].map((s) => ({
     ...s,
     label: labels.add({
-      world: 1,
+      world: 'childhood',
       className: 'label-card',
       anchor: s.at,
       html: `<span class="pin"></span><div class="card"><span class="tab" style="--tab:${s.color}">${s.tab}</span><p>${s.title}</p><small>${s.note}</small></div>`,
@@ -610,10 +610,11 @@ export function createInkTown(renderer, labels) {
   const ease = (x) => 1 - Math.pow(1 - x, 3);
 
   return {
-    name: 'ink',
+    name: 'childhood',
     tone: 0,
     scene,
     camera,
+    playIntro() {},
     resize(w, h, dpr) {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();

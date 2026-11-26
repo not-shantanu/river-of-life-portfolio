@@ -63,9 +63,9 @@ const fragmentShader = /* glsl */ `
       col = mix(col, vec3(0.93, 0.96, 1.0), frost * 0.45);
     }
 
-    float vig = smoothstep(1.2, 0.3, length(c * vec2(1.0, 0.8)) * 1.3);
-    col *= mix(0.84, 1.0, vig);
-    col += (hash(uv * uRes + fract(uTime) * 100.0) - 0.5) * 0.03;
+    float vig = smoothstep(1.35, 0.45, length(c * vec2(1.05, 0.85)) * 1.15);
+    col *= mix(0.92, 1.0, vig);
+    col += (hash(uv * uRes + fract(uTime) * 100.0) - 0.5) * 0.022;
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }

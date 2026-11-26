@@ -4,18 +4,17 @@ import gsap from 'gsap';
 import { ScrambleTextPlugin } from 'gsap/ScrambleTextPlugin';
 import { createLabels } from './core/labels.js';
 import { createCompositor } from './core/compositor.js';
-import { createScroll } from './core/scroll.js';
+import { createRiverScroll } from './core/riverScroll.js';
 import { createAudio } from './core/audio.js';
-import { createFrozen } from './worlds/frozen.js';
+import { CHAPTERS } from './river/story.js';
+import { createHub } from './worlds/hub.js';
 import { createInkTown } from './worlds/inktown.js';
+import { createChamber, CHAMBER_CONF } from './worlds/chamber.js';
 
 gsap.registerPlugin(ScrambleTextPlugin);
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
-const T0 = 0.8;
-
-/* ---------- Renderer ---------- */
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: false, powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -29,12 +28,25 @@ let width = 1;
 let height = 1;
 
 const labels = createLabels($('#labels'));
-const worlds = [createFrozen(renderer, labels), createInkTown(renderer, labels)];
+const hub = createHub(renderer, labels);
+const worlds = {
+  childhood: createInkTown(renderer, labels),
+  pune: createChamber(renderer, labels, CHAMBER_CONF.pune),
+  mumbai: createChamber(renderer, labels, CHAMBER_CONF.mumbai),
+  hyderabad: createChamber(renderer, labels, CHAMBER_CONF.hyderabad),
+};
+
 const compositor = createCompositor();
-const scroll = createScroll(worlds.length, { transitionStart: T0 });
+const scroll = createRiverScroll({ snaps: CHAPTERS.map((c) => c.t), snapRadius: 0.055 });
 const audio = createAudio();
 const rtA = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
 const rtB = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+
+let mode = 'river'; // 'river' | 'world'
+let activeWorldId = null;
+let entered = false;
+let enterProgress = 0;
+let worldLocal = 0;
 
 function resize() {
   width = window.innerWidth;
@@ -46,15 +58,14 @@ function resize() {
   rtA.setSize(pw, ph);
   rtB.setSize(pw, ph);
   compositor.uniforms.uRes.value.set(pw, ph);
-  worlds.forEach((w) => w.resize(width, height, dpr));
+  hub.resize(width, height);
+  Object.values(worlds).forEach((w) => w.resize(width, height, dpr));
 }
 window.addEventListener('resize', resize);
 resize();
 
 const pointer = new THREE.Vector2();
 window.addEventListener('pointermove', (e) => pointer.set((e.clientX / width) * 2 - 1, -(e.clientY / height) * 2 + 1));
-
-/* ---------- Text scramble ---------- */
 
 const GLYPHS = '░▒<>/\\|=+-_*#';
 function scramble(root) {
@@ -66,115 +77,143 @@ function scramble(root) {
 }
 labels.onShow = scramble;
 
-/* ---------- Picks ---------- */
-
-const STORE = 'river-taste-v2';
-const picks = JSON.parse(localStorage.getItem(STORE) || '{}');
-const worldTitles = { 'world-frozen': 'World A · Frozen River', 'world-ink': 'World B · Ink Town' };
-const ingredientTitles = Object.fromEntries($$('[data-pick]').map((el) => [el.dataset.pick, el.dataset.title]));
-const titles = { ...worldTitles, ...ingredientTitles };
-
-function savePicks() {
-  localStorage.setItem(STORE, JSON.stringify(picks));
-  $$('[data-pick]').forEach((el) =>
-    el.querySelectorAll('button').forEach((b) => b.classList.toggle('on', picks[el.dataset.pick] === b.dataset.v)),
-  );
-  const id = `world-${worlds[displayed]?.name}`;
-  $$('[data-verdict] button').forEach((b) => b.classList.toggle('on', picks[id] === b.dataset.v));
-}
-const toggle = (id, v) => {
-  if (picks[id] === v) delete picks[id];
-  else picks[id] = v;
-  savePicks();
-};
-$$('[data-pick] button').forEach((b) => b.addEventListener('click', () => toggle(b.closest('[data-pick]').dataset.pick, b.dataset.v)));
-$$('[data-verdict] button').forEach((b) => b.addEventListener('click', () => toggle(`world-${worlds[displayed].name}`, b.dataset.v)));
-
-$('[data-copy]').addEventListener('click', async () => {
-  const group = (v) => {
-    const items = Object.entries(picks)
-      .filter(([, x]) => x === v)
-      .map(([id]) => `- ${titles[id] ?? id}`);
-    return `${v.toUpperCase()}\n${items.length ? items.join('\n') : '- (none)'}`;
-  };
-  const text = `River of Life — taste board v0.2 picks\n\n${['keep', 'maybe', 'drop'].map(group).join('\n\n')}`;
-  try {
-    await navigator.clipboard.writeText(text);
-    $('.copy-status').textContent = 'COPIED. PASTE IT IN THE CHAT.';
-  } catch {
-    $('.copy-status').textContent = 'CLIPBOARD BLOCKED';
-  }
-});
-
 /* ---------- Panels ---------- */
 
-const memoryPanel = $('.memory');
 const briefPanel = $('.brief');
-const panelsOpen = () => memoryPanel.classList.contains('open') || briefPanel.classList.contains('open');
-
-function openMemory(index) {
-  const m = worlds[0].memories[index];
-  $('.m-id').textContent = m.id;
-  $('.m-title').textContent = m.title;
-  $('.m-meta').textContent = `${m.chapter} · ${m.meta}`;
-  $('.m-prompt').textContent = m.prompt;
-  memoryPanel.classList.add('open');
-  worlds[0].focus(index);
-  scroll.locked = true;
-  gsap.fromTo('.m-title', { scrambleText: '' }, { duration: 1, scrambleText: { text: m.title, chars: GLYPHS } });
-}
+const panelsOpen = () => briefPanel.classList.contains('open');
 function closePanels() {
-  if (memoryPanel.classList.contains('open')) worlds[0].focus(-1);
-  memoryPanel.classList.remove('open');
   briefPanel.classList.remove('open');
-  scroll.locked = !entered;
+  if (mode === 'river') scroll.locked = !entered;
 }
-$('[data-close-memory]').addEventListener('click', closePanels);
 $('[data-close-brief]').addEventListener('click', closePanels);
 $('[data-open-brief]').addEventListener('click', () => {
   briefPanel.classList.add('open');
   scroll.locked = true;
 });
-window.addEventListener('keydown', (e) => e.key === 'Escape' && closePanels());
-
-$('#gl').addEventListener('click', () => {
-  if (!entered || panelsOpen() || frame.index !== 0 || frame.trans > 0) return;
-  const hit = worlds[0].pick(pointer);
-  if (hit >= 0) openMemory(hit);
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (panelsOpen()) closePanels();
+    else if (mode === 'world') leaveWorld();
+  }
+  if ((e.key === 'e' || e.key === 'E') && mode === 'river' && hub.activeChapter) enterWorld(hub.activeChapter.id);
 });
+
+/* ---------- Enter / leave worlds ---------- */
+
+const enterCta = $('[data-enter-world]');
+const leaveBtn = $('[data-leave-world]');
+const titleRiver = $('[data-title-river]');
+const titleWorld = $('[data-title-world]');
+
+function enterWorld(id) {
+  if (!entered || mode !== 'river' || !worlds[id] || panelsOpen()) return;
+  activeWorldId = id;
+  mode = 'world';
+  scroll.locked = true;
+  worldLocal = 0;
+  document.body.dataset.mode = 'world';
+  document.body.dataset.world = id;
+  leaveBtn.hidden = false;
+  enterCta.hidden = true;
+  titleRiver.hidden = true;
+  titleWorld.hidden = false;
+  const ch = CHAPTERS.find((c) => c.id === id);
+  $('[data-world-num]').textContent = `WORLD ${ch.numeral} / 04 — ${ch.place.toUpperCase()}`;
+  $('[data-world-title]').textContent = ch.title;
+  $('[data-world-line]').textContent = ch.line;
+  scramble(titleWorld);
+  worlds[id].playIntro?.();
+  const fade = { v: 0 };
+  const tour = { v: 0 };
+  gsap.to(fade, {
+    v: 1,
+    duration: 1.35,
+    ease: 'power3.inOut',
+    onUpdate: () => {
+      enterProgress = fade.v;
+    },
+  });
+  gsap.to(tour, {
+    v: 1,
+    duration: 8,
+    ease: 'none',
+    onUpdate: () => {
+      worldLocal = tour.v;
+    },
+  });
+}
+
+function leaveWorld() {
+  if (mode !== 'world') return;
+  const fade = { v: enterProgress };
+  gsap.to(fade, {
+    v: 0,
+    duration: 1.1,
+    ease: 'power3.inOut',
+    onUpdate: () => {
+      enterProgress = fade.v;
+    },
+    onComplete() {
+      mode = 'river';
+      activeWorldId = null;
+      document.body.dataset.mode = 'river';
+      delete document.body.dataset.world;
+      leaveBtn.hidden = true;
+      titleWorld.hidden = true;
+      titleRiver.hidden = false;
+      scroll.locked = !entered;
+      scramble(titleRiver);
+    },
+  });
+}
+
+$('[data-enter-btn]').addEventListener('click', () => hub.activeChapter && enterWorld(hub.activeChapter.id));
+leaveBtn.addEventListener('click', leaveWorld);
+
+$$('[data-go]').forEach((b) =>
+  b.addEventListener('click', () => {
+    if (panelsOpen()) return;
+    if (mode === 'world') leaveWorld();
+    const ch = CHAPTERS.find((c) => c.id === b.dataset.go);
+    if (ch) scroll.goTo(ch.t, 2.8);
+  }),
+);
 
 /* ---------- Chrome ---------- */
 
 const soundBtn = $('.sound');
 const setSound = (on) => (soundBtn.textContent = `SOUND: ${audio.toggle(on) ? 'ON' : 'OFF'}`);
 soundBtn.addEventListener('click', () => setSound(!audio.enabled));
-$$('[data-go]').forEach((b) => b.addEventListener('click', () => !panelsOpen() && scroll.goTo(+b.dataset.go, 2.4)));
-
-const ui = $('.ui');
-const titleEls = $$('[data-title]');
-const navEls = $$('[data-go]');
-const trackDot = $('.track i');
 const hint = $('.hint');
-let displayed = -1;
-let entered = false;
+const chapterBtns = $$('[data-go]');
+const tracks = $$('.chapters .track i');
 
-function updateChrome(index, current, local, trans) {
-  if (current !== displayed) {
-    displayed = current;
-    document.body.dataset.world = current;
-    audio.setWorld(current);
-    navEls.forEach((b, k) => b.classList.toggle('on', k === current));
-    savePicks();
-    if (entered) scramble(titleEls[current]);
+function updateChrome(state) {
+  const ch = state?.activeChapter;
+  if (mode === 'river') {
+    enterCta.hidden = !(entered && ch);
+    if (ch) {
+      $('[data-cta-meta]').textContent = `CHAPTER ${ch.numeral} · ${ch.title.toUpperCase()} · ${ch.place.toUpperCase()}`;
+      $('[data-cta-docks]').textContent = ch.docks.map((d) => `${d.label}: ${d.hint}`).join('  ·  ');
+    }
+    const t = scroll.p;
+    titleRiver.style.opacity = entered && t < 0.05 ? 1 - THREE.MathUtils.smoothstep(t, 0.02, 0.05) : 0;
+    hint.style.opacity = entered && t < 0.04 ? 0.7 : 0;
+    chapterBtns.forEach((b) => {
+      const c = CHAPTERS.find((x) => x.id === b.dataset.go);
+      b.classList.toggle('on', !!c && Math.abs(t - c.t) < 0.05);
+    });
+    tracks.forEach((el, i) => {
+      const a = CHAPTERS[i]?.t ?? 0;
+      const b = CHAPTERS[i + 1]?.t ?? 1;
+      const u = THREE.MathUtils.clamp((t - a) / (b - a), 0, 1);
+      el.style.transform = `scaleX(${u})`;
+    });
+    audio.setWorld(Math.min(3, Math.floor(t * 4)));
+  } else {
+    enterCta.hidden = true;
+    hint.style.opacity = 0;
   }
-  titleEls.forEach((el, k) => {
-    const o = entered && k === index && trans === 0 ? 1 - THREE.MathUtils.smoothstep(local, 0.03, 0.12) : 0;
-    el.style.opacity = o;
-    el.style.visibility = o > 0.01 ? 'visible' : 'hidden';
-  });
-  ui.classList.toggle('tear', trans > 0.04 && trans < 0.96);
-  trackDot.style.left = `${Math.min(1, scroll.p / (worlds.length - 1)) * 100}%`;
-  hint.style.opacity = entered && index === 0 && local < 0.04 ? 0.7 : 0;
 }
 
 /* ---------- Adaptive resolution ---------- */
@@ -188,8 +227,8 @@ function adapt(dt) {
   const fps = perf.frames / perf.time;
   perf.time = perf.frames = 0;
   let next = dpr;
-  if (fps < 40) next = Math.max(MAX_DPR * 0.6, dpr - 0.15);
-  else if (fps > 58) next = Math.min(MAX_DPR, dpr + 0.15);
+  if (fps < 38) next = Math.max(MAX_DPR * 0.55, dpr - 0.15);
+  else if (fps > 56) next = Math.min(MAX_DPR, dpr + 0.15);
   if (next === dpr) return;
   const dir = Math.sign(next - dpr);
   if (perf.dir && dir !== perf.dir) perf.flips++;
@@ -207,38 +246,33 @@ function frame(now) {
   last = now;
   const t = now / 1000;
 
-  scroll.update(dt);
-  const index = Math.min(Math.floor(scroll.p), worlds.length - 1);
-  const l = scroll.p - index;
-  const hasNext = index < worlds.length - 1;
-  const trans = hasNext && l > T0 ? (l - T0) / (1 - T0) : 0;
-  const local = hasNext ? Math.min(l / T0, 1) : l;
-  const interactive = entered && trans === 0 && !panelsOpen();
-  frame.index = index;
-  frame.trans = trans;
+  if (mode === 'river') scroll.update(dt);
 
-  const a = worlds[index];
-  const state = a.update(t, dt, local, pointer, interactive);
-  a.render(renderer, rtA);
+  const state = hub.update(t, dt, scroll.p);
+  hub.render(renderer, rtA);
 
   const u = compositor.uniforms;
   u.tA.value = rtA.texture;
-  u.uToneA.value = a.tone;
-  u.uProgress.value = trans;
+  u.uToneA.value = hub.tone;
+  u.uProgress.value = mode === 'world' ? enterProgress : 0;
   u.uTime.value = t;
-  if (trans > 0) {
-    const b = worlds[index + 1];
-    b.update(t, dt, 0, pointer, false);
-    b.render(renderer, rtB);
+
+  if (mode === 'world' && activeWorldId) {
+    const w = worlds[activeWorldId];
+    const interactive = enterProgress > 0.85 && !panelsOpen();
+    if (activeWorldId === 'childhood') w.update(t, dt, worldLocal, pointer, interactive);
+    else w.update(t, dt, worldLocal);
+    w.render(renderer, rtB);
     u.tB.value = rtB.texture;
-    u.uToneB.value = b.tone;
+    u.uToneB.value = w.tone;
   }
+
   compositor.render(renderer);
 
-  document.body.style.cursor = index === 0 && state?.hovered >= 0 ? 'pointer' : '';
-  labels.update(a.camera, width, height, index, interactive);
-  updateChrome(index, trans > 0.5 ? index + 1 : index, local, trans);
-  audio.setEnergy(Math.abs(scroll.vel));
+  const labelWorld = mode === 'world' && enterProgress > 0.5 ? activeWorldId : 'hub';
+  labels.update(mode === 'world' && enterProgress > 0.5 ? worlds[activeWorldId].camera : hub.camera, width, height, labelWorld, entered && !panelsOpen());
+  updateChrome(state);
+  audio.setEnergy(Math.abs(scroll.vel) + (mode === 'world' ? 0.2 : 0));
   adapt(dt);
 }
 
@@ -251,15 +285,24 @@ async function boot() {
     bar.textContent = Array.from({ length: 9 }, () => '-=+'[Math.floor(Math.random() * 3)]).join('');
   }, 90);
 
-  const steps = ['PRESSING MEMORIES INTO ICE', 'DRAWING THE TOWN IN INK'];
-  for (let k = 0; k < worlds.length; k++) {
-    text.textContent = steps[k];
-    const w = worlds[k];
-    w.update(0, 0, 0, pointer, false);
+  const steps = [
+    ['CARVING THE RIVERBED', () => hub],
+    ['GROWING THE BANKS', () => hub],
+    ['DRAWING CHILDHOOD', () => worlds.childhood],
+    ['RAISING THE CITIES', () => worlds.pune],
+  ];
+
+  for (const [label, get] of steps) {
+    text.textContent = label;
+    const w = get();
+    if (w === hub) hub.update(0, 0, 0);
+    else if (w.name === 'childhood') w.update(0, 0, 0, pointer, false);
+    else w.update(0, 0, 0);
     await renderer.compileAsync(w.scene, w.camera);
     w.render(renderer, rtA);
-    await new Promise((r) => setTimeout(r, 30));
+    await new Promise((r) => setTimeout(r, 20));
   }
+
   text.textContent = 'THE RIVER IS READY';
   clearInterval(spin);
   bar.textContent = '=========';
@@ -270,17 +313,17 @@ async function boot() {
 $$('[data-enter]').forEach((b) =>
   b.addEventListener('click', () => {
     if (b.dataset.enter === 'sound') setSound(true);
-    worlds[0].playIntro();
+    hub.playIntro();
     gsap.to('.loader', { autoAlpha: 0, duration: 1.2, ease: 'power2.inOut' });
     document.body.classList.remove('is-loading');
-    gsap.delayedCall(2.2, () => {
+    gsap.delayedCall(2.4, () => {
       entered = true;
       scroll.locked = false;
-      scramble(titleEls[0]);
+      scramble(titleRiver);
     });
   }),
 );
 
-if (import.meta.env.DEV) window.__river = { scroll, worlds };
+if (import.meta.env.DEV) window.__river = { scroll, hub, worlds, enterWorld, leaveWorld };
 
 boot();

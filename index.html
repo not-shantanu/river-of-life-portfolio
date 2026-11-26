@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Shantanu — River of Life · Taste Board v0.2</title>
+    <title>Shantanu — River of Life</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -11,7 +11,7 @@
       rel="stylesheet"
     />
   </head>
-  <body data-world="0" class="is-loading">
+  <body data-mode="river" class="is-loading">
     <canvas id="gl"></canvas>
     <div id="labels"></div>
 
@@ -19,97 +19,69 @@
       <header class="ui-top">
         <div class="mark">
           <span class="logo">SHANTANU</span>
-          <span class="mono meta">© 2026<br />RIVER OF LIFE — TASTE BOARD v0.2</span>
+          <span class="mono meta">© 2026<br />RIVER OF LIFE — v0.3 HUB</span>
         </div>
         <button class="mono bracket" data-open-brief>////// BRIEF</button>
       </header>
 
-      <section class="title title-frozen" data-title="0">
-        <p class="mono dim" data-scramble>WORLD 01 / 02 — DIRECTION A</p>
-        <h1>FROZEN<br />RIVER</h1>
+      <section class="title title-river" data-title-river>
+        <p class="mono dim" data-scramble>A LIFE, TOLD AS ONE RIVER</p>
+        <h1>RIVER<br />OF LIFE</h1>
         <p class="mono sub">
-          Memories kept in ice. Each block holds an object from one chapter of my life. Scroll to descend, click a block
-          to thaw it.
+          Scroll the land. At each confluence, enter a world — Childhood, Pune, Mumbai, Hyderabad.
         </p>
       </section>
 
-      <section class="title title-ink" data-title="1">
-        <p class="tag">World 02 / 02 — Direction B</p>
-        <h1>Ink Town</h1>
-        <p class="note">The town that taught me how to look. Drawn from memory, one ink line at a time.</p>
+      <section class="title title-world" data-title-world hidden>
+        <p class="mono dim" data-world-num>WORLD</p>
+        <h1 data-world-title>Childhood</h1>
+        <p class="mono sub" data-world-line></p>
       </section>
+
+      <div class="enter-cta mono" data-enter-world hidden>
+        <p class="dim" data-cta-meta>CHAPTER 01 · CHILDHOOD</p>
+        <button class="bracket" data-enter-btn>ENTER WORLD</button>
+        <p class="dim docks" data-cta-docks></p>
+      </div>
 
       <footer class="ui-bottom">
         <button class="mono sound">SOUND: OFF</button>
-        <nav class="mono worlds">
-          <button data-go="0">01 FROZEN RIVER</button>
+        <nav class="mono chapters" data-chapters>
+          <button data-go="childhood">01</button>
           <span class="track"><i></i></span>
-          <button data-go="1">02 INK TOWN</button>
+          <button data-go="pune">02</button>
+          <span class="track"><i></i></span>
+          <button data-go="mumbai">03</button>
+          <span class="track"><i></i></span>
+          <button data-go="hyderabad">04</button>
         </nav>
-        <div class="mono verdict" data-verdict>
-          <span class="dim">THIS WORLD</span>
-          <button data-v="keep">KEEP</button><button data-v="maybe">MAYBE</button><button data-v="drop">DROP</button>
-        </div>
+        <button class="mono bracket leave" data-leave-world hidden>LEAVE WORLD</button>
       </footer>
       <p class="mono hint">SCROLL ↓</p>
     </div>
-
-    <aside class="memory mono" aria-hidden="true">
-      <button class="bracket close" data-close-memory>CLOSE</button>
-      <p class="dim">////// <span class="m-id"></span></p>
-      <h2 class="m-title"></h2>
-      <p class="dim m-meta"></p>
-      <p class="m-prompt"></p>
-      <p class="dim m-note">/// Your story replaces this prompt. Rough voice notes are fine, and I'll shape them.</p>
-    </aside>
 
     <aside class="brief mono" aria-hidden="true">
       <button class="bracket close" data-close-brief>CLOSE</button>
       <div class="brief-scroll">
         <p class="dim">////// BRIEF</p>
-        <h2>A life, told as a river.</h2>
+        <h2>One river. Four worlds.</h2>
         <p>
-          Seven chapters: Source, Stream, Tributaries, Rapids, Confluence, Delta, Ocean. This board shows two worlds
-          built to the bar set by Igloo Inc (abeto × Bureaux, Awwwards Site of the Year 2024) and Messenger (abeto).
-          Move through both, then mark the ingredients below.
+          The land is continuous. The river is the spine. At each confluence you can enter a chapter-world —
+          Childhood, Pune, Mumbai, Hyderabad. Inside each world, personal and work are docks, not separate rivers.
         </p>
-
-        <p class="dim">/// INGREDIENTS</p>
-        <ul class="ingredients">
-          <li data-pick="ice-objects" data-title="Memory objects frozen in ice blocks"><span>Memory objects frozen in ice blocks</span><i><button data-v="keep">K</button><button data-v="maybe">M</button><button data-v="drop">D</button></i></li>
-          <li data-pick="crystal-growth" data-title="Procedural crystal growth inside the ice"><span>Procedural crystal growth inside the ice</span><i><button data-v="keep">K</button><button data-v="maybe">M</button><button data-v="drop">D</button></i></li>
-          <li data-pick="cold-palette" data-title="Cold blue-grey palette, one warm light"><span>Cold blue-grey palette, one warm light</span><i><button data-v="keep">K</button><button data-v="maybe">M</button><button data-v="drop">D</button></i></li>
-          <li data-pick="instrument-ui" data-title="Instrument UI: mono type, brackets, leader lines"><span>Instrument UI: mono type, brackets, leader lines</span><i><button data-v="keep">K</button><button data-v="maybe">M</button><button data-v="drop">D</button></i></li>
-          <li data-pick="ice-transition" data-title="Ice-crack chromatic transition"><span>Ice-crack chromatic transition</span><i><button data-v="keep">K</button><button data-v="maybe">M</button><button data-v="drop">D</button></i></li>
-          <li data-pick="diorama" data-title="Floating hometown diorama"><span>Floating hometown diorama</span><i><button data-v="keep">K</button><button data-v="maybe">M</button><button data-v="drop">D</button></i></li>
-          <li data-pick="ink-outlines" data-title="Cel shading with broken ink outlines"><span>Cel shading with broken ink outlines</span><i><button data-v="keep">K</button><button data-v="maybe">M</button><button data-v="drop">D</button></i></li>
-          <li data-pick="paper-ui" data-title="Paper-card UI, handwritten notes"><span>Paper-card UI, handwritten notes</span><i><button data-v="keep">K</button><button data-v="maybe">M</button><button data-v="drop">D</button></i></li>
-          <li data-pick="paper-boat" data-title="Paper boat that travels between worlds"><span>Paper boat that travels between worlds</span><i><button data-v="keep">K</button><button data-v="maybe">M</button><button data-v="drop">D</button></i></li>
-          <li data-pick="sound" data-title="Generative ambient sound"><span>Generative ambient sound</span><i><button data-v="keep">K</button><button data-v="maybe">M</button><button data-v="drop">D</button></i></li>
-        </ul>
-
-        <p class="dim">/// STORY — ANSWER IN YOUR OWN WORDS</p>
+        <p class="dim">/// STORY — ANSWER WHEN READY</p>
         <ol class="story">
-          <li><b>Source</b> Where were you born? One sound, one smell, one view.</li>
-          <li><b>Stream</b> What did you make as a kid, and what got you in trouble?</li>
-          <li><b>Tributaries</b> 5 to 8 people, places, games, films or books, and what each gave you.</li>
-          <li><b>Rapids</b> The hardest stretch, and what it changed. Only what you're comfortable sharing.</li>
-          <li><b>Confluence</b> The moment design clicked. Where were you?</li>
-          <li><b>Delta</b> 3 to 5 projects that show how you think.</li>
-          <li><b>Ocean</b> Where you're heading.</li>
-          <li><b>Assets</b> Old photos, sketches, a phone walk-through of your street, 30 seconds of real sound.</li>
+          <li><b>Childhood</b> Hometown name, the house, the first thing you made.</li>
+          <li><b>Pune</b> Why you left, what the monsoon felt like, who you became.</li>
+          <li><b>Mumbai</b> First real work, the hardest stretch, one street you still remember.</li>
+          <li><b>Hyderabad</b> What “now” looks like, and where the river is heading.</li>
         </ol>
-
-        <div class="brief-actions">
-          <button class="bracket" data-copy>COPY MY PICKS</button>
-          <span class="dim copy-status"></span>
-        </div>
       </div>
     </aside>
 
     <div class="loader mono">
       <p class="load-bar">-=+=---==</p>
-      <p class="load-text dim">PRESSING MEMORIES INTO ICE</p>
+      <p class="load-text dim">CARVING THE RIVERBED</p>
       <div class="enter">
         <button class="bracket" data-enter="sound">ENTER WITH SOUND</button>
         <button class="bracket" data-enter="quiet">ENTER QUIETLY</button>
