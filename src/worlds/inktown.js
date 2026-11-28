@@ -551,12 +551,12 @@ export function createInkTown(renderer, labels) {
 
   const place3 = (obj, dy) => obj.position.clone().setY(obj.position.y + dy);
   const spots = [
-    { at: place3(hero, 1.75), tab: 'HOME', color: '#c25959', title: 'THE HOUSE I GREW UP IN', note: 'One line about the house. Who lived there?' },
-    { at: place3(school, 1.9), tab: 'SCHOOL', color: '#66bde6', title: 'SCHOOL', note: 'The teacher or friend who mattered.' },
-    { at: place3(bigTree, 2.8), tab: 'PLACE', color: '#8cc48c', title: 'THE BIG TREE', note: 'Where you went to think.' },
-    { at: bridgeAt.clone().setY(0.9), tab: 'CROSSING', color: '#f3c258', title: 'THE BRIDGE', note: 'A crossing that changed things.' },
-    { at: source.clone().setY(0.8), tab: 'SOURCE', color: '#66bde6', title: 'WHERE THE RIVER STARTS', note: 'Your earliest memory.' },
-    { at: exit.clone().setY(0.6), tab: 'EDGE', color: '#de794e', title: 'WHERE IT FALLS INTO THE WORLD', note: 'The day you left town.' },
+    { at: place3(hero, 1.75), tab: 'HOME', color: '#c25959', title: 'NANDED', note: 'Maharashtra hometown — before the leave for Pune.' },
+    { at: place3(school, 1.9), tab: 'SCHOOL', color: '#66bde6', title: 'YESHWANT MAHAVIDYALAYA', note: '12th Science · 2017 — 2019.' },
+    { at: place3(bigTree, 2.8), tab: 'PLACE', color: '#8cc48c', title: 'FIRST MARKS', note: 'Drawing, design curiosity, the margins of notebooks.' },
+    { at: bridgeAt.clone().setY(0.9), tab: 'CROSSING', color: '#f3c258', title: 'THE BRIDGE OUT', note: 'Toward VIIT Pune and mechanical engineering.' },
+    { at: source.clone().setY(0.8), tab: 'SOURCE', color: '#66bde6', title: 'WHERE THE RIVER STARTS', note: 'Shantanu Khoraskar — the spring before the cities.' },
+    { at: exit.clone().setY(0.6), tab: 'EDGE', color: '#de794e', title: 'LEAVE FOR PUNE', note: '2019 — BTech at Vishwakarma Institute of Information Technology.' },
   ].map((s) => ({
     ...s,
     label: labels.add({

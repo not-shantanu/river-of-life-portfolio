@@ -15,17 +15,17 @@ import { createTerrain } from '../river/terrain.js';
 import { createWater } from '../river/water.js';
 import { createGrass } from '../river/grass.js';
 import { createFlora } from '../river/flora.js';
-import { createSky, createMotes } from '../river/sky.js';
+import { createSky, createMotes, createBirds } from '../river/sky.js';
 import { createLandmarks } from '../river/landmarks.js';
 import { createOcean } from '../river/ocean.js';
 
 export function createHub(renderer, labels) {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2('#d9d6cc', 0.007);
-  // Soft studio env so stone / windows / water catch realistic reflections.
+  // Soft aerial haze — Blender-panel clarity, not muddy soup.
+  scene.fog = new THREE.FogExp2('#dfe6ea', 0.0026);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.75;
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.1).texture;
+  scene.environmentIntensity = 0.55;
 
   const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 1400);
   camera.position.set(0, 18, 36);
@@ -43,19 +43,23 @@ export function createHub(renderer, labels) {
     uFog: { value: new THREE.Color('#d9d6cc') },
   };
 
-  const hemi = new THREE.HemisphereLight('#cfe0ee', '#6f6a4c', 1);
+  const hemi = new THREE.HemisphereLight('#d8e8f4', '#7a8a5a', 1.15);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight('#ffd7a6', 2.4);
+  const fill = new THREE.DirectionalLight('#b8d0e8', 0.45);
+  fill.position.set(-40, 30, 20);
+  scene.add(fill);
+  const sun = new THREE.DirectionalLight('#ffe2b0', 2.8);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(4096, 4096);
   sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = 220;
-  sun.shadow.camera.left = -90;
-  sun.shadow.camera.right = 90;
-  sun.shadow.camera.top = 90;
-  sun.shadow.camera.bottom = -90;
-  sun.shadow.bias = -0.0002;
-  sun.shadow.normalBias = 0.03;
+  sun.shadow.camera.far = 260;
+  sun.shadow.camera.left = -100;
+  sun.shadow.camera.right = 100;
+  sun.shadow.camera.top = 100;
+  sun.shadow.camera.bottom = -100;
+  sun.shadow.bias = -0.00015;
+  sun.shadow.normalBias = 0.025;
+  sun.shadow.radius = 2.5;
   scene.add(sun);
   scene.add(sun.target);
 
@@ -64,7 +68,8 @@ export function createHub(renderer, labels) {
   scene.add(createTerrain(shared));
   const water = createWater(shared);
   scene.add(water.group);
-  const grass = createGrass(shared, { count: 120000, size: 70 });
+  // Dense field like the Three.js/Blender ref — thick blades near camera.
+  const grass = createGrass(shared, { count: 260000, size: 82 });
   scene.add(grass);
 
   const avoid = CHAPTERS.flatMap((ch) => {
@@ -84,8 +89,10 @@ export function createHub(renderer, labels) {
   const ocean = createOcean(shared);
   scene.add(ocean.group);
 
-  const motes = createMotes(shared);
+  const motes = createMotes(shared, 1600, new THREE.Vector3(56, 18, 56));
   scene.add(motes);
+  const birds = createBirds(shared, 56);
+  scene.add(birds);
 
   const mood = {};
   const look = new THREE.Vector3();
@@ -115,7 +122,8 @@ export function createHub(renderer, labels) {
     shared.uSunColor.value.copy(mood.sun);
     shared.uSunDir.value.fromArray(mood.sunDir).normalize();
     scene.fog.color.copy(mood.fog);
-    scene.fog.density = 0.0048 + 0.0022 * Math.sin(t * Math.PI);
+    const oceanAir = THREE.MathUtils.smoothstep(0.86, 1.0, t);
+    scene.fog.density = (0.0022 + 0.0010 * Math.sin(t * Math.PI)) * (1.0 - oceanAir * 0.72);
     hemi.color.copy(mood.hemiSky);
     hemi.groundColor.copy(mood.hemiGround);
     hemi.intensity = mood.hemiI;
@@ -186,6 +194,7 @@ export function createHub(renderer, labels) {
       grass.update(camera.position.x, camera.position.z);
       landmarks.update(t, camZ);
       motes.update(camera.position, renderer.getPixelRatio());
+      birds.update(camera.position, renderer.getPixelRatio());
 
       const near = landmarks.nearest(camZ, 60);
       activeChapter = near && Math.abs(camZ - near.z) < 48 ? near.chapter : null;

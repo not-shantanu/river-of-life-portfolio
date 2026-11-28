@@ -3,19 +3,17 @@ import { CHAPTERS } from './story.js';
 import { riverX, halfWidth, heightAt, LEN } from './land.js';
 import { makeBoat } from '../core/props.js';
 import { cityFor } from './cities.js';
+import { smoothBox, smoothCyl, smoothSphere } from './smooth.js';
 
 function pier(side) {
   const g = new THREE.Group();
   const wood = new THREE.MeshStandardMaterial({ color: '#6b5340', roughness: 0.92 });
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.18, 7.0), wood);
+  const deck = smoothBox(2.0, 0.18, 7.0, wood, { radius: 0.04, segments: 4 });
   deck.position.set(0, 0.28, 0);
-  deck.castShadow = true;
-  deck.receiveShadow = true;
   g.add(deck);
   for (const z of [-2.8, -1, 1, 2.8]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 1.6, 6), wood);
+    const post = smoothCyl(0.1, 0.14, 1.6, wood, 16);
     post.position.set(side * 0.7, -0.3, z);
-    post.castShadow = true;
     g.add(post);
   }
   return g;
@@ -23,15 +21,13 @@ function pier(side) {
 
 function beacon(color) {
   const g = new THREE.Group();
-  const pole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.06, 0.08, 3.4, 6),
-    new THREE.MeshStandardMaterial({ color: '#3a3a38', roughness: 0.7 }),
-  );
+  const pole = smoothCyl(0.06, 0.08, 3.4, new THREE.MeshStandardMaterial({ color: '#3a3a38', roughness: 0.7 }), 20);
   pole.position.y = 1.7;
   g.add(pole);
-  const lamp = new THREE.Mesh(
-    new THREE.SphereGeometry(0.24, 12, 10),
+  const lamp = smoothSphere(
+    0.24,
     new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.8, roughness: 0.3 }),
+    { width: 28, height: 20 },
   );
   lamp.position.y = 3.45;
   g.add(lamp);
@@ -50,7 +46,6 @@ export function createLandmarks(labels) {
     const rx = riverX(z);
     const w = halfWidth(z);
     const side = ch.side;
-    // Ocean sits on the spit — closer to channel center.
     const bankPad = ch.id === 'ocean' ? 4 : 6.5;
     const x = rx + side * (w + bankPad);
     const y = Math.max(heightAt(x, z - 10), 0.25);

@@ -49,18 +49,29 @@ export function createSky(shared) {
         col += uSunColor * pow(sunDot, 48.0) * 0.55;
         col += uSunColor * smoothstep(0.9994, 0.99985, sunDot) * 2.4;
 
-        // Projected cloud field (stable near zenith).
+        // Soft pillowy clouds (Blender/Three.js ref look) — layered FBM volumes, not flat sheets.
         float denom = max(y, 0.08);
         vec2 uv = d.xz / denom;
-        uv += vec2(uTime * 0.0035, uTime * 0.0015);
-        float c = fbm(vec3(uv * 0.55, 0.2));
-        c += 0.28 * snoise(vec3(uv * 2.4, uTime * 0.008));
-        float cloudMask = smoothstep(0.42, 0.72, c);
-        cloudMask *= smoothstep(0.02, 0.2, y) * (1.0 - smoothstep(0.55, 0.92, y));
-        float lit = smoothstep(0.15, 0.85, c + dot(normalize(uSunDir.xz), normalize(uv + 0.001)) * 0.2);
-        vec3 cloudCol = mix(mix(uHorizon, uSkyTop, 0.25) * 0.88, vec3(1.0, 0.985, 0.97), lit);
-        cloudCol += uSunColor * pow(sunDot, 3.0) * 0.2;
-        col = mix(col, cloudCol, cloudMask * 0.82);
+        uv += vec2(uTime * 0.004, uTime * 0.0018);
+        float c0 = fbm(vec3(uv * 0.32, 0.15));
+        float c1 = fbm(vec3(uv * 0.85 + 3.1, 0.4 + uTime * 0.01));
+        float c2 = snoise(vec3(uv * 2.1, uTime * 0.012));
+        float c = c0 * 0.55 + c1 * 0.35 + c2 * 0.18;
+        // Puffy lobes: carve soft cumulus edges.
+        float cloudMask = smoothstep(0.38, 0.62, c) * smoothstep(0.78, 0.55, c + 0.15);
+        cloudMask = pow(cloudMask, 0.85);
+        cloudMask *= smoothstep(0.02, 0.18, y) * (1.0 - smoothstep(0.62, 0.95, y));
+        float lit = smoothstep(0.1, 0.9, c + dot(normalize(uSunDir.xz), normalize(uv + 0.001)) * 0.25);
+        float shade = smoothstep(0.7, 0.35, c);
+        vec3 cloudLit = vec3(1.0, 0.99, 0.97);
+        vec3 cloudShade = mix(uHorizon, uSkyTop, 0.2) * 0.78;
+        vec3 cloudCol = mix(cloudShade, cloudLit, lit);
+        cloudCol = mix(cloudCol, cloudShade * 0.9, shade * 0.35);
+        cloudCol += uSunColor * pow(sunDot, 2.5) * 0.28 * lit;
+        // Soft rim / volume feel.
+        float rim = pow(1.0 - abs(c - 0.55) * 2.0, 2.0) * cloudMask;
+        cloudCol += vec3(0.95, 0.97, 1.0) * rim * 0.15;
+        col = mix(col, cloudCol, cloudMask * 0.9);
 
         // Subtle aerial perspective tint high up.
         col = mix(col, uSkyTop, 0.08 * h);
@@ -73,11 +84,65 @@ export function createSky(shared) {
     depthWrite: false,
     fog: false,
   });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(800, 64, 32), material);
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(800, 96, 48), material);
   mesh.frustumCulled = false;
   mesh.renderOrder = -2;
   // Position is updated every frame to follow the camera (see hub.js).
   return mesh;
+}
+
+/** Distant bird flock — small silhouettes that sell scale (Awwwards atmosphere). */
+export function createBirds(shared, count = 48) {
+  const random = rng(11);
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3);
+  const seed = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    pos.set([(random() - 0.5) * 180, 18 + random() * 35, (random() - 0.5) * 220], i * 3);
+    seed[i] = random();
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+  const uniforms = { uTime: shared.uTime, uPixel: { value: 1 } };
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    vertexShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uPixel;
+      attribute float aSeed;
+      varying float vA;
+      void main() {
+        vec3 p = position;
+        p.x += sin(uTime * (0.35 + aSeed * 0.4) + aSeed * 20.0) * (8.0 + aSeed * 12.0);
+        p.z += cos(uTime * (0.28 + aSeed * 0.3) + aSeed * 10.0) * (6.0 + aSeed * 10.0);
+        p.y += sin(uTime * 1.8 + aSeed * 30.0) * 0.8;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = uPixel * (3.5 + aSeed * 4.0) * (40.0 / max(8.0, -mv.z));
+        vA = 0.55 + 0.35 * aSeed;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying float vA;
+      void main() {
+        vec2 c = gl_PointCoord - 0.5;
+        // Simple V wing
+        float wing = smoothstep(0.08, 0.0, abs(c.y + abs(c.x) * 0.55) - 0.02);
+        float a = wing * vA * (1.0 - smoothstep(0.35, 0.5, length(c)));
+        if (a < 0.02) discard;
+        gl_FragColor = vec4(vec3(0.12, 0.14, 0.18), a);
+      }
+    `,
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  pts.renderOrder = -1;
+  pts.update = (_c, pixel) => {
+    uniforms.uPixel.value = pixel;
+  };
+  return pts;
 }
 
 export function createMotes(shared, count = 900, box = new THREE.Vector3(52, 16, 52)) {

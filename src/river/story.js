@@ -1,22 +1,25 @@
+import { PROFILE } from './profile.js';
+import { PAL, riverMood } from '../core/palette.js';
+
 // Hybrid map: place-chapters on the river. Personal / work live as docks inside each world.
-// Lines marked TODO wait for Shantanu's real memories.
+// Copy verified against Shantanu Khoraskar's public profile (LinkedIn / The Org / Netnimbus / Dribbble).
 
 export const CHAPTERS = [
   {
     id: 'childhood',
     t: 0.08,
     numeral: '01',
-    title: 'Childhood',
+    title: 'Nanded',
     event: 'Where the river starts',
-    place: 'Hometown',
-    years: '19XX — 20XX',
-    line: 'A house by the hills. Notebooks fuller than homework.',
+    place: 'Nanded, Maharashtra',
+    years: '— 2019',
+    line: 'Yeshwant Mahavidyalaya. Science notebooks. The first marks before Pune.',
     side: 1,
     world: 'childhood',
     enterable: true,
     docks: [
-      { id: 'personal', label: 'HOME', hint: 'The house, the street, the people' },
-      { id: 'work', label: 'FIRST MARKS', hint: 'Drawing in the margins' },
+      { id: 'personal', label: 'HOME', hint: 'Nanded — hills, school years, the house that started it' },
+      { id: 'work', label: 'FIRST MARKS', hint: 'Drawing, design curiosity, MESA seeds' },
     ],
   },
   {
@@ -24,16 +27,20 @@ export const CHAPTERS = [
     t: 0.3,
     numeral: '02',
     title: 'Pune',
-    event: 'Leaving home · learning hard',
+    event: 'VIIT · craft · studios',
     place: 'Pune',
-    years: '20XX — 20XX',
-    line: 'Monsoon, red earth, and more rocks than expected.',
+    years: '2019 — 2024',
+    line: 'Shaniwar Wada on the bank. VIIT. Cling, Epsilon, Vitamin D.',
     side: -1,
     world: 'pune',
     enterable: true,
     docks: [
-      { id: 'personal', label: 'ROOMS', hint: 'Friends, nights, independence' },
-      { id: 'work', label: 'CRAFT', hint: 'When design started to hurt in a good way' },
+      { id: 'personal', label: 'CAMPUS', hint: 'VIIT · MESA-VIT · monsoon independence' },
+      {
+        id: 'work',
+        label: 'STUDIOS',
+        hint: 'Epsilon → Cling → Vitamin D — UI, visual, e-learning, CRM systems',
+      },
     ],
   },
   {
@@ -41,16 +48,20 @@ export const CHAPTERS = [
     t: 0.52,
     numeral: '03',
     title: 'Mumbai',
-    event: 'Tide and pressure',
+    event: 'Instinct · Tiny Command',
     place: 'Mumbai',
-    years: '20XX — 20XX',
-    line: 'The river met the tide and learned to move fast.',
+    years: '2024 — 2025',
+    line: 'Node-based automation. 15+ features. 500+ testers. Mentoring a design pod under city pressure.',
     side: 1,
     world: 'mumbai',
     enterable: true,
     docks: [
-      { id: 'personal', label: 'CITY', hint: 'Crowds, trains, the long walk home' },
-      { id: 'work', label: 'STUDIO', hint: 'First real work under real light' },
+      { id: 'personal', label: 'CITY', hint: 'Crowds, pace, three months before Hyderabad' },
+      {
+        id: 'work',
+        label: 'TINY COMMAND',
+        hint: 'Forms · Workflows · Tables — AI prototyping at Instinct Innovations',
+      },
     ],
   },
   {
@@ -58,16 +69,25 @@ export const CHAPTERS = [
     t: 0.72,
     numeral: '04',
     title: 'Hyderabad',
-    event: 'Now · warmer light',
+    event: 'Highspot → Seismic',
     place: 'Hyderabad',
-    years: '20XX — now',
-    line: 'Slower water. Clearer craft. Still flowing.',
+    years: '2025 — now',
+    line: 'Product Designer II at Seismic. Content, analytics, AI audio, design system — still flowing.',
     side: -1,
     world: 'hyderabad',
     enterable: true,
     docks: [
-      { id: 'personal', label: 'LIFE', hint: 'What home means now' },
-      { id: 'work', label: 'PRACTICE', hint: 'The work that carries my name' },
+      { id: 'personal', label: 'NOW', hint: 'Home base after Mumbai — warmer light, clearer craft' },
+      {
+        id: 'work',
+        label: 'SEISMIC',
+        hint: 'CMS · Analytics · AI content → audio · Salesforce / Teams / Outlook / Gmail',
+      },
+      {
+        id: 'maker',
+        label: 'MAKER',
+        hint: 'SearchQuik + Figma plugins shipping beside the day job',
+      },
     ],
   },
   {
@@ -75,16 +95,31 @@ export const CHAPTERS = [
     t: 0.94,
     numeral: '05',
     title: 'The Ocean',
-    event: 'Where the river ends',
+    event: 'Things I ship myself',
     place: 'Open water',
     years: '—',
-    line: 'Everything I carried arrives here — and keeps going.',
+    line: 'SearchQuik. Gridport. Reapply.today. Netnimbus — products and plugins with my name on them.',
     side: 1,
     world: null,
     enterable: false,
-    docks: [{ id: 'horizon', label: 'HORIZON', hint: 'What comes next' }],
+    docks: [
+      {
+        id: 'searchquik',
+        label: 'SEARCHQUIK',
+        hint: 'searchquik.com — find files by what’s inside (Windows · Alt+Space)',
+      },
+      {
+        id: 'plugins',
+        label: 'PLUGINS',
+        hint: 'Gridport — CSV → Figma Community plugin',
+      },
+      { id: 'reapply', label: 'REAPPLY', hint: 'reapply.today — AI job emails & ATS resumes' },
+      { id: 'netnimbus', label: 'NETNIMBUS', hint: 'Founder & CEO — AI data licensing' },
+    ],
   },
 ];
+
+export { PROFILE };
 
 export const MOODS = [
   {
@@ -164,7 +199,6 @@ export const MOODS = [
     tree: '#4f6b30',
   },
   {
-    // Ocean — open horizon, deep blue, bright air
     skyTop: '#4a7eb5',
     horizon: '#f2d4b0',
     fog: '#c5d5e0',

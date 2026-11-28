@@ -7,8 +7,9 @@ import { groundColorGLSL } from './terrain.js';
 // A patch of blades that tiles itself around a moving centre, so the whole land reads as
 // grass while only one patch is ever drawn. Height, colour and growth come from the shared
 // height field and palette.
-export function createGrass(shared, { count = 150000, size = 76 } = {}) {
-  const ys = [0, 0.28, 0.54, 0.78];
+export function createGrass(shared, { count = 180000, size = 76 } = {}) {
+  // More vertical segments = smoother blade silhouette.
+  const ys = [0, 0.18, 0.36, 0.54, 0.72, 0.88];
   const pos = [];
   for (const y of ys) {
     const w = 1 - y * 0.85;
@@ -20,7 +21,8 @@ export function createGrass(shared, { count = 150000, size = 76 } = {}) {
     const a = s * 2;
     index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
   }
-  index.push(6, 7, 8);
+  const tip = ys.length * 2;
+  index.push(tip - 2, tip - 1, tip);
 
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -42,7 +44,12 @@ export function createGrass(shared, { count = 150000, size = 76 } = {}) {
   g.instanceCount = count;
 
   const uniforms = { uCenter: { value: new THREE.Vector2() }, uSize: { value: size } };
-  const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+  const material = new THREE.MeshStandardMaterial({
+    side: THREE.DoubleSide,
+    roughness: 0.9,
+    metalness: 0.0,
+    envMapIntensity: 0.15,
+  });
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms, {
       uHeight: shared.uHeight,
@@ -78,12 +85,13 @@ export function createGrass(shared, { count = 150000, size = 76 } = {}) {
         float hz = landHeight(w + vec2(0.0, 1.0)) - landHeight(w - vec2(0.0, 1.0));
         float slope = length(vec2(hx, hz)) * 0.5;
         float clump = snoise(vec3(w * 0.085, 0.0));
-        float grow = smoothstep(0.62, 1.0, h)
-          * (1.0 - smoothstep(0.42, 0.7, slope))
-          * smoothstep(-0.65, 0.05, clump + 0.3)
-          * (1.0 - smoothstep(13.0, 20.0, h));
-        grow *= 1.0 - smoothstep(uSize * 0.3, uSize * 0.49, length(w - uCenter));
-        float tall = (0.32 + aRand.y * 0.55) * (0.65 + 0.6 * smoothstep(-0.2, 0.9, clump));
+        // Only on grass, never on sand or the river bank.
+        float grow = smoothstep(1.35, 2.2, h)
+          * (1.0 - smoothstep(0.28, 0.55, slope))
+          * smoothstep(-0.2, 0.35, clump)
+          * (1.0 - smoothstep(12.0, 18.0, h));
+        grow *= 1.0 - smoothstep(uSize * 0.28, uSize * 0.48, length(w - uCenter));
+        float tall = 0.08 + aRand.y * 0.1;
         float H = tall * grow;
         vec3 objectNormal = normalize(vec3(hx * -0.5, 1.0, hz * -0.5));`,
       )
@@ -91,7 +99,7 @@ export function createGrass(shared, { count = 150000, size = 76 } = {}) {
         '#include <begin_vertex>',
         `vec3 transformed = position;
         float yy = position.y;
-        transformed.x *= 0.09 * (0.7 + aRand.w * 0.6);
+        transformed.x *= 0.22 * (0.8 + aRand.w * 0.4);
         transformed.y *= H;
         transformed.z += (aRand.z - 0.35) * yy * yy * H * 0.6;
         float a = aRand.x * 6.2831;
@@ -113,13 +121,14 @@ export function createGrass(shared, { count = 150000, size = 76 } = {}) {
       )
       .replace(
         'vec4 diffuseColor = vec4( diffuse, opacity );',
-        'vec4 diffuseColor = vec4(vGrass * mix(0.42, 1.18, vTip), opacity);',
+        `vec3 gcol = vGrass * mix(0.92, 1.05, vTip);
+        vec4 diffuseColor = vec4(gcol, opacity);`,
       )
       .replace(
         '#include <opaque_fragment>',
         `vec3 toCam = normalize(cameraPosition - vWorld);
         float back = pow(max(dot(-toCam, uSunDir), 0.0), 5.0) * vTip;
-        outgoingLight += vGrass * uSunColor * back * 0.35;
+        outgoingLight += vGrass * uSunColor * back * 0.08;
         #include <opaque_fragment>`,
       );
   };

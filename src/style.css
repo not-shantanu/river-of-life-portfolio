@@ -3,13 +3,13 @@
   --display: 'Unbounded', system-ui, sans-serif;
   --block: 'Bricolage Grotesque', system-ui, sans-serif;
   --hand: 'Shantell Sans', 'Comic Sans MS', cursive;
-  --ice-bg: #a9b1be;
-  --night: #0c1119;
-  --white: #f6f8fb;
-  --amber: #ffb46b;
-  --paper: #f8f8f8;
-  --paper-shadow: #647a87;
-  --ink: #2e393e;
+  --ice-bg: #d5d0c6;
+  --night: #2c3330;
+  --white: #f4f1ea;
+  --amber: #b85a42;
+  --paper: #f4f1ea;
+  --paper-shadow: #8a847a;
+  --ink: #2c3330;
   --pad: clamp(18px, 2.6vw, 40px);
 }
 
@@ -502,10 +502,26 @@ body[data-world='childhood'] .title-world h1 {
 }
 .story b {
   display: inline-block;
-  width: 110px;
+  min-width: 120px;
+  margin-right: 8px;
   color: var(--amber);
   font-weight: 500;
   text-transform: uppercase;
+}
+.story-links {
+  margin-top: 12px !important;
+  text-transform: none !important;
+  line-height: 1.7;
+}
+.brief a,
+.story-links a {
+  color: var(--paper, #f2eee4);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.brief a:hover,
+.story-links a:hover {
+  color: var(--amber);
 }
 .brief-actions {
   display: flex;
@@ -524,8 +540,8 @@ body[data-world='childhood'] .title-world h1 {
   place-content: center;
   justify-items: center;
   gap: 14px;
-  background: var(--ice-bg);
-  color: var(--white);
+  background: var(--paper);
+  color: var(--ink);
 }
 .loader p {
   margin: 0;

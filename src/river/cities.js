@@ -2,29 +2,24 @@ import * as THREE from 'three';
 import { rng } from '../lib/jsnoise.js';
 import { createGatewayOfIndia } from './gateway.js';
 import { createCharminar } from './charminar.js';
+import { createShaniwarWada } from './shaniwar.js';
+import { cast, smoothBox, smoothCyl, smoothSphere } from './smooth.js';
 
-const mat = (hex, rough = 0.86, metal = 0.04) =>
-  new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal });
-
-function cast(mesh) {
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
-}
+const mat = (hex, rough = 0.86, metal = 0.02) =>
+  new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal, envMapIntensity: 0.3 });
 
 function midrise(w, h, d, wallHex, roofHex) {
   const g = new THREE.Group();
   const wall = mat(wallHex, 0.88);
-  // Higher segment boxes + ledge bands so facades aren't one flat slab.
-  const body = cast(new THREE.Mesh(new THREE.BoxGeometry(w, h, d, 2, Math.max(2, Math.floor(h)), 2), wall));
+  const body = smoothBox(w, h, d, wall, { radius: 0.06, segments: 5 });
   body.position.y = h / 2;
   g.add(body);
   for (let band = 1; band < Math.floor(h / 2.2); band++) {
-    const ledge = cast(new THREE.Mesh(new THREE.BoxGeometry(w * 1.04, 0.08, d * 1.04, 2, 1, 2), mat(wallHex, 0.92)));
+    const ledge = smoothBox(w * 1.04, 0.08, d * 1.04, mat(wallHex, 0.92), { radius: 0.02, segments: 3 });
     ledge.position.y = band * 2.2;
     g.add(ledge);
   }
-  const roof = cast(new THREE.Mesh(new THREE.BoxGeometry(w * 1.06, 0.32, d * 1.06, 2, 1, 2), mat(roofHex, 0.9)));
+  const roof = smoothBox(w * 1.06, 0.32, d * 1.06, mat(roofHex, 0.9), { radius: 0.04, segments: 4 });
   roof.position.y = h + 0.16;
   g.add(roof);
   const cols = Math.max(2, Math.floor(w / 0.75));
@@ -32,7 +27,7 @@ function midrise(w, h, d, wallHex, roofHex) {
   const winM = new THREE.MeshStandardMaterial({
     color: '#1a2230',
     emissive: '#ff9a55',
-    emissiveIntensity: 0.2,
+    emissiveIntensity: 0.04,
     roughness: 0.35,
   });
   for (let r = 0; r < rows; r++) {
@@ -46,8 +41,22 @@ function midrise(w, h, d, wallHex, roofHex) {
       g.add(win);
     }
   }
+  const door = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.55, 1.05),
+    mat('#3a2a22', 0.8),
+  );
+  door.position.set(0, 0.58, d / 2 + 0.03);
+  g.add(door);
+  if (h > 3.2) {
+    const balc = smoothBox(w * 0.72, 0.08, 0.55, mat(roofHex, 0.85), { radius: 0.02, segments: 2 });
+    balc.position.set(0, h * 0.55, d / 2 + 0.22);
+    g.add(balc);
+    const rail = smoothBox(w * 0.7, 0.35, 0.04, mat('#c8c4bc', 0.5, 0.3), { radius: 0.02, segments: 2 });
+    rail.position.set(0, h * 0.55 + 0.22, d / 2 + 0.46);
+    g.add(rail);
+  }
   if (h > 5) {
-    const tank = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.55, 16), mat('#8a9aa8')));
+    const tank = smoothCyl(0.35, 0.35, 0.55, mat('#8a9aa8'), 32);
     tank.position.set(w * 0.2, h + 0.6, -d * 0.15);
     g.add(tank);
   }
@@ -56,20 +65,20 @@ function midrise(w, h, d, wallHex, roofHex) {
 
 function lampPost(hex = '#ffb46b') {
   const g = new THREE.Group();
-  const pole = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 3.6, 16), mat('#2a2a28', 0.6, 0.2)));
+  const pole = smoothCyl(0.05, 0.07, 3.6, mat('#2a2a28', 0.6, 0.2), 24);
   pole.position.y = 1.8;
   g.add(pole);
-  const arm = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 10), mat('#2a2a28', 0.6, 0.2)));
+  const arm = smoothCyl(0.03, 0.03, 0.7, mat('#2a2a28', 0.6, 0.2), 16);
   arm.rotation.z = Math.PI / 2;
   arm.position.set(0.25, 3.45, 0);
   g.add(arm);
-  const bulb = new THREE.Mesh(
-    new THREE.SphereGeometry(0.14, 20, 16),
-    new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 1.8, roughness: 0.25 }),
-  );
+  const bulb = smoothSphere(0.14, new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 0.25, roughness: 0.5 }), {
+    width: 32,
+    height: 24,
+  });
   bulb.position.set(0.55, 3.35, 0);
   g.add(bulb);
-  const light = new THREE.PointLight(hex, 1.4, 12, 2);
+  const light = new THREE.PointLight(hex, 0.35, 8, 2);
   light.position.copy(bulb.position);
   g.add(light);
   return g;
@@ -81,10 +90,10 @@ function palm(seed = 1) {
   const bark = mat('#8a7559', 0.92);
   let y = 0;
   let x = 0;
-  for (let i = 0; i < 10; i++) {
-    const seg = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.14 - i * 0.006, 0.17 - i * 0.006, 0.62, 8), bark));
+  for (let i = 0; i < 12; i++) {
+    const seg = smoothCyl(0.14 - i * 0.006, 0.17 - i * 0.006, 0.55, bark, 24);
     x += (random() - 0.32) * 0.07;
-    y += 0.58;
+    y += 0.52;
     seg.position.set(x, y, 0);
     seg.rotation.z = x * 0.18;
     g.add(seg);
@@ -94,22 +103,21 @@ function palm(seed = 1) {
     roughness: 0.72,
     side: THREE.DoubleSide,
   });
-  for (let f = 0; f < 12; f++) {
+  for (let f = 0; f < 8; f++) {
     const frond = new THREE.Group();
-    // Long tapered frond built from a bent plane strip.
-    const geo = new THREE.PlaneGeometry(0.55, 3.2, 1, 6);
+    const geo = new THREE.PlaneGeometry(0.28, 2.6, 2, 10);
     const pos = geo.attributes.position;
     for (let k = 0; k < pos.count; k++) {
       const t = pos.getY(k) + 1.6;
       const u = pos.getX(k);
       const w = Math.sin(Math.PI * Math.min(1, t / 3.2)) * 0.45;
-      pos.setXYZ(k, u * w * 2, -t * t * 0.12, t);
+      pos.setXYZ(k, u * w * 1.1, -t * t * 0.22, t);
     }
     geo.computeVertexNormals();
     const leaf = cast(new THREE.Mesh(geo, leafM));
     frond.add(leaf);
     frond.position.set(x, y + 0.2, 0);
-    frond.rotation.set(0.35 + random() * 0.25, (f / 12) * Math.PI * 2, 0.15);
+    frond.rotation.set(0.9 + random() * 0.25, (f / 8) * Math.PI * 2, 0);
     g.add(frond);
   }
   return g;
@@ -121,24 +129,21 @@ export function mumbaiWaterfront() {
   const random = rng(91);
 
   const gate = createGatewayOfIndia();
-  // Arch faces +Z (toward the river / camera approach).
   gate.position.set(0, 0, 2);
   g.add(gate);
 
-  // Stone promenade in front of the arch
-  const prom = cast(new THREE.Mesh(new THREE.BoxGeometry(28, 0.35, 12), mat('#8f8a82', 0.95)));
+  const prom = smoothBox(28, 0.35, 12, mat('#8f8a82', 0.95), { radius: 0.04, segments: 4 });
   prom.position.set(0, 0.1, 12);
   g.add(prom);
   for (let i = 0; i < 14; i++) {
-    const post = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.0, 6), mat('#4a4844')));
+    const post = smoothCyl(0.06, 0.06, 1.0, mat('#4a4844'), 16);
     post.position.set(-13 + i * 2, 0.7, 17.5);
     g.add(post);
   }
-  const rail = cast(new THREE.Mesh(new THREE.BoxGeometry(28, 0.08, 0.08), mat('#4a4844', 0.5, 0.3)));
+  const rail = smoothBox(28, 0.08, 0.08, mat('#4a4844', 0.5, 0.3), { radius: 0.02, segments: 3 });
   rail.position.set(0, 1.15, 17.5);
   g.add(rail);
 
-  // Building mass behind Gateway (Colaba / Apollo Bunder feel)
   const palettes = ['#e8dcc8', '#d5c8b4', '#cfc8bc', '#e2d2bc', '#b8c0c4'];
   const roofs = ['#6b3a32', '#3f4a52', '#8a5a3a', '#5a4a42'];
   for (let i = 0; i < 28; i++) {
@@ -156,7 +161,6 @@ export function mumbaiWaterfront() {
     g.add(lamp);
   }
 
-  // Palms frame the Gateway — never block the arch.
   for (let i = 0; i < 6; i++) {
     const p = palm(20 + i);
     const side = i < 3 ? -1 : 1;
@@ -166,8 +170,7 @@ export function mumbaiWaterfront() {
     g.add(p);
   }
 
-  // Road strip
-  const road = cast(new THREE.Mesh(new THREE.BoxGeometry(30, 0.12, 4), mat('#3a3a3a', 0.95)));
+  const road = smoothBox(30, 0.12, 4, mat('#3a3a3a', 0.95), { radius: 0.02, segments: 3 });
   road.position.set(0, 0.2, -5.5);
   g.add(road);
 
@@ -175,49 +178,26 @@ export function mumbaiWaterfront() {
   return g;
 }
 
-/** Pune — fort wall + tiled colonial/Deccan houses. */
-export function puneFort(side = -1) {
+/** Pune — Shaniwar Wada facing the river, wadas behind. */
+export function puneFort() {
   const g = new THREE.Group();
   const random = rng(17);
-  const stone = mat('#7a7368', 0.9);
+  const wada = createShaniwarWada();
+  wada.position.set(0, 0, -1);
+  g.add(wada);
 
-  const wall = cast(new THREE.Mesh(new THREE.BoxGeometry(22, 4.2, 1.8, 4, 2, 2), stone));
-  wall.position.set(0, 2.1, -2);
-  g.add(wall);
-  for (let i = 0; i < 11; i++) {
-    const merlon = cast(new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.9, 2.0, 2, 1, 2), stone));
-    merlon.position.set(-10 + i * 2, 4.65, -2);
-    g.add(merlon);
-  }
-  const gateDark = cast(new THREE.Mesh(new THREE.BoxGeometry(3.6, 3.4, 2.0, 2, 2, 2), mat('#2a221c')));
-  gateDark.position.set(0, 1.7, -1.7);
-  g.add(gateDark);
-  // Smooth arch over the gate
-  const gateArch = cast(new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.28, 12, 36, Math.PI), stone));
-  gateArch.rotation.z = Math.PI;
-  gateArch.position.set(0, 3.3, -0.7);
-  g.add(gateArch);
-  for (const bx of [-11, 11]) {
-    const bast = cast(new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.4, 5.0, 28), stone));
-    bast.position.set(bx, 2.5, -2);
-    g.add(bast);
-    const cap = cast(new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 0.35, 28), stone));
-    cap.position.set(bx, 5.15, -2);
-    g.add(cap);
-  }
-
-  for (let i = 0; i < 12; i++) {
-    const h = 2.6 + random() * 2.8;
-    const b = midrise(2.2 + random(), h, 2.4, '#e8d7bc', '#a33b2c');
-    b.position.set(-8 + (i % 6) * 3.2, 0, -6 - Math.floor(i / 6) * 3.5);
+  for (let i = 0; i < 8; i++) {
+    const h = 2.4 + random() * 2.2;
+    const b = midrise(2.1 + random() * 0.6, h, 2.2, '#e8d7bc', '#a33b2c');
+    b.position.set(-7 + (i % 4) * 4.6, 0, -14 - Math.floor(i / 4) * 4);
     g.add(b);
   }
   for (let i = 0; i < 5; i++) {
     const lamp = lampPost('#cfe8e0');
-    lamp.position.set(-6 + i * 3.5, 0, 1);
+    lamp.position.set(-8 + i * 4, 0, 6);
     g.add(lamp);
   }
-  g.scale.setScalar(1.25);
+  g.scale.setScalar(1.15);
   return g;
 }
 
@@ -228,7 +208,7 @@ export function hyderabadQuarter() {
   landmark.position.set(0, 0, 0);
   g.add(landmark);
 
-  const plaza = cast(new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 0.3, 32), mat('#c4b49a', 0.95)));
+  const plaza = smoothCyl(9, 9, 0.3, mat('#c4b49a', 0.95), 64);
   plaza.position.y = 0.1;
   g.add(plaza);
 
@@ -249,25 +229,45 @@ export function hyderabadQuarter() {
   return g;
 }
 
+/** One grey house — childhood bank. Flat roof, grey plaster, no glow. */
+function greyHouse() {
+  const g = new THREE.Group();
+  const wall = mat('#8d8a86', 0.92);
+  const trim = mat('#6e6b67', 0.9);
+  const glass = new THREE.MeshStandardMaterial({ color: '#2a3338', roughness: 0.4, metalness: 0.05, emissive: '#000000', emissiveIntensity: 0 });
+  const body = smoothBox(7.2, 5.4, 6.4, wall, { radius: 0.06, segments: 4 });
+  body.position.y = 2.7;
+  g.add(body);
+  const parapet = smoothBox(7.5, 0.45, 6.7, trim, { radius: 0.04, segments: 3 });
+  parapet.position.y = 5.55;
+  g.add(parapet);
+  const slab = smoothBox(7.6, 0.18, 6.8, trim, { radius: 0.02, segments: 2 });
+  slab.position.y = 5.2;
+  g.add(slab);
+  const door = smoothBox(1.1, 2.15, 0.12, mat('#4a4038', 0.85), { radius: 0.03, segments: 2 });
+  door.position.set(0, 1.15, 3.26);
+  g.add(door);
+  const balcony = smoothBox(2.4, 0.12, 0.9, trim, { radius: 0.02, segments: 2 });
+  balcony.position.set(1.6, 3.15, 3.5);
+  g.add(balcony);
+  for (const [x, y] of [
+    [-2.1, 1.5],
+    [2.1, 1.5],
+    [-2.1, 3.7],
+    [-0.2, 3.7],
+    [1.6, 3.7],
+  ]) {
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 1.05), glass);
+    win.position.set(x, y, 3.22);
+    g.add(win);
+  }
+  return g;
+}
+
 export function childhoodVillage() {
   const g = new THREE.Group();
-  const random = rng(3);
-  for (let i = 0; i < 6; i++) {
-    const b = midrise(2.6 + random() * 0.8, 2.0 + random() * 1.4, 2.4, '#efe2cc', '#9a3a2c');
-    b.position.set((i % 3) * 3.4 - 3.4, 0, Math.floor(i / 3) * 3.8 - 1);
-    b.rotation.y = (random() - 0.5) * 0.25;
-    g.add(b);
-  }
-  // Courtyard tree
-  const trunk = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.4, 2.8, 8), mat('#6b5640')));
-  trunk.position.set(1.2, 1.4, 3.2);
-  g.add(trunk);
-  for (let i = 0; i < 5; i++) {
-    const blob = cast(new THREE.Mesh(new THREE.IcosahedronGeometry(1.1 + random() * 0.4, 1), mat('#4f7a38')));
-    blob.position.set(1.2 + (random() - 0.5), 3.2 + random() * 0.8, 3.2 + (random() - 0.5));
-    g.add(blob);
-  }
-  g.scale.setScalar(1.35);
+  g.add(greyHouse());
+  g.scale.setScalar(1.15);
   return g;
 }
 

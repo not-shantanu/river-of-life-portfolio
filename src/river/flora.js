@@ -9,15 +9,15 @@ import { BOUNDS, heightAt, slopeAt, riverX, halfWidth, progressAt, moodAt } from
 // wraps around the whole crown softly instead of shading every lump.
 function canopy(blobs, center, seed) {
   const random = rng(seed);
+  // Soft Blender-style crowns: high-res lobes, gentle displacement, wrapped normals.
   const parts = blobs.map(([x, y, z, r]) => {
     const g = new THREE.IcosahedronGeometry(r, 3);
     const p = g.attributes.position;
     for (let k = 0; k < p.count; k++) {
       const v = new THREE.Vector3().fromBufferAttribute(p, k);
-      const n = fbm2(v.x * 1.6 + seed, v.y * 1.5 + v.z * 0.9, 4);
-      // Break the sphere into leafier lobes instead of a perfect lollipop.
-      v.multiplyScalar(1 + n * 0.38);
-      v.y *= 0.88 + n * 0.12;
+      const n = fbm2(v.x * 1.1 + seed, v.y * 1.0 + v.z * 0.7, 3);
+      v.multiplyScalar(1 + n * 0.16);
+      v.y *= 0.92 + n * 0.06;
       p.setXYZ(k, v.x + x, v.y + y, v.z + z);
     }
     return g;
@@ -33,18 +33,18 @@ function canopy(blobs, center, seed) {
   for (let k = 0; k < p.count; k++) {
     v.fromBufferAttribute(p, k);
     s.copy(v).sub(center).normalize();
-    c.fromBufferAttribute(n, k).lerp(s, 0.62).normalize();
+    c.fromBufferAttribute(n, k).lerp(s, 0.78).normalize();
     n.setXYZ(k, c.x, c.y, c.z);
-    const ao = THREE.MathUtils.smoothstep(v.y - center.y, -1.8, 1.6);
-    const shade = 0.42 + 0.52 * ao + (random() - 0.5) * 0.06;
-    colors.set([shade, shade * 1.02, shade * 0.92], k * 3);
+    const ao = THREE.MathUtils.smoothstep(v.y - center.y, -1.5, 1.4);
+    const shade = 0.55 + 0.42 * ao + (random() - 0.5) * 0.04;
+    colors.set([shade * 0.92, shade, shade * 0.78], k * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   return g;
 }
 
 function trunk(height, r0, r1, lean = 0) {
-  const g = new THREE.CylinderGeometry(r1, r0, height, 12, 6, true);
+  const g = new THREE.CylinderGeometry(r1, r0, height, 24, 10, true);
   g.translate(0, height / 2, 0);
   const p = g.attributes.position;
   for (let k = 0; k < p.count; k++) {
@@ -58,16 +58,16 @@ function trunk(height, r0, r1, lean = 0) {
 function palmFronds(seed) {
   const random = rng(seed);
   const parts = [];
-  const fronds = 11;
+  const fronds = 8;
   for (let f = 0; f < fronds; f++) {
-    const g = new THREE.PlaneGeometry(1, 1, 1, 8);
+    const g = new THREE.PlaneGeometry(1, 1, 3, 18);
     const p = g.attributes.position;
     const len = 2.4 + random() * 0.6;
     for (let k = 0; k < p.count; k++) {
       const u = p.getX(k);
       const t = p.getY(k) + 0.5;
       const w = Math.sin(Math.PI * Math.min(1, t * 1.15)) * 0.42;
-      const droop = -t * t * (1.3 + random() * 0.1);
+      const droop = -t * t * (2.4 + random() * 0.2);
       p.setXYZ(k, u * w * 2, droop + t * 0.5, t * len);
     }
     g.rotateX(-0.15 - random() * 0.2);
@@ -97,14 +97,18 @@ const SPECIES = {
     crown: () =>
       canopy(
         [
-          [0, 3.4, 0, 1.6],
-          [1.2, 3.0, 0.3, 1.15],
-          [-1.1, 3.1, -0.2, 1.2],
-          [0.2, 3.1, 1.1, 1.1],
-          [-0.2, 3.0, -1.1, 1.1],
-          [0.3, 4.3, -0.2, 1.05],
+          [0, 3.5, 0, 1.45],
+          [1.05, 3.15, 0.35, 1.05],
+          [-1.0, 3.2, -0.25, 1.08],
+          [0.25, 3.2, 1.0, 1.0],
+          [-0.3, 3.1, -1.0, 1.0],
+          [0.85, 3.6, -0.7, 0.85],
+          [-0.75, 3.55, 0.7, 0.85],
+          [0.15, 4.35, -0.1, 0.95],
+          [0.55, 2.85, 0.55, 0.7],
+          [-0.5, 2.9, -0.45, 0.72],
         ],
-        new THREE.Vector3(0, 3.3, 0),
+        new THREE.Vector3(0, 3.4, 0),
         3,
       ),
   },
@@ -114,12 +118,15 @@ const SPECIES = {
     crown: () =>
       canopy(
         [
-          [0, 2.6, 0, 0.95],
-          [0.1, 3.6, 0.1, 0.9],
-          [-0.1, 4.5, 0, 0.78],
-          [0, 5.3, -0.05, 0.58],
+          [0, 2.7, 0, 0.88],
+          [0.15, 3.5, 0.12, 0.82],
+          [-0.12, 4.3, 0, 0.72],
+          [0.08, 5.0, -0.08, 0.58],
+          [0, 5.55, 0, 0.42],
+          [0.35, 3.9, -0.2, 0.48],
+          [-0.32, 4.0, 0.18, 0.48],
         ],
-        new THREE.Vector3(0, 3.9, 0),
+        new THREE.Vector3(0, 4.0, 0),
         9,
       ),
   },
@@ -127,7 +134,7 @@ const SPECIES = {
   palm: {
     trunk: () => {
       const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.2, 3, 0), new THREE.Vector3(1.1, 6, 0));
-      return new THREE.TubeGeometry(curve, 12, 0.17, 6, false);
+      return new THREE.TubeGeometry(curve, 36, 0.17, 16, false);
     },
     crown: () => {
       const g = palmFronds(21);
@@ -141,7 +148,7 @@ const SPECIES = {
 
 function speciesFor(t, r) {
   const coast = THREE.MathUtils.smoothstep(t, 0.62, 0.72) * (1 - THREE.MathUtils.smoothstep(t, 0.85, 0.95));
-  if (r < coast * 0.55 + 0.04 * THREE.MathUtils.smoothstep(t, 0.85, 1)) return 'palm';
+  if (coast > 0.4 && r < 0.08) return 'palm';
   return r < 0.72 ? 'broad' : 'slim';
 }
 
@@ -159,13 +166,24 @@ function scatter(count, random, accept) {
 
 const windGLSL = /* glsl */ `
 vec3 ip = instanceMatrix[3].xyz;
-float sway = max(position.y - 1.2, 0.0);
-transformed.x += sin(uTime * 1.1 + ip.x * 0.21 + ip.z * 0.13) * 0.045 * sway;
-transformed.z += cos(uTime * 0.9 + ip.z * 0.17) * 0.035 * sway;
+float sway = max(position.y - 0.6, 0.0);
+float gust = sin(uTime * 1.35 + ip.x * 0.17 + ip.z * 0.11);
+transformed.x += gust * 0.09 * sway;
+transformed.z += cos(uTime * 1.05 + ip.z * 0.19) * 0.06 * sway;
+// Leaf flutter — high frequency on anything above the trunk.
+float leaf = smoothstep(1.4, 2.4, position.y);
+transformed.x += sin(uTime * 7.5 + position.x * 9.0 + ip.x) * 0.045 * leaf;
+transformed.z += cos(uTime * 6.2 + position.z * 8.0 + ip.z) * 0.04 * leaf;
+transformed.y += sin(uTime * 5.0 + position.x * 6.0) * 0.02 * leaf;
 `;
 
 function windMaterial(shared, params) {
-  const m = new THREE.MeshLambertMaterial(params);
+  const m = new THREE.MeshStandardMaterial({
+    roughness: 0.88,
+    metalness: 0.02,
+    envMapIntensity: 0.35,
+    ...params,
+  });
   m.onBeforeCompile = (s) => {
     s.uniforms.uTime = shared.uTime;
     s.vertexShader = s.vertexShader
@@ -181,20 +199,20 @@ export function createFlora(shared, { avoid = [] } = {}) {
   const mood = {};
   const blocked = (x, z) => avoid.some(([ax, az, r]) => (x - ax) ** 2 + (z - az) ** 2 < r * r);
 
-  const trees = scatter(4200, random, (x, z) => {
+  const trees = scatter(1400, random, (x, z) => {
     const h = heightAt(x, z);
     const d = Math.abs(x - riverX(z)) - halfWidth(z) * 1.3;
     if (h < 0.7 || h > 22 || d < 5.5 || slopeAt(x, z) > 0.55 || blocked(x, z)) return null;
     const t = progressAt(z);
     const forest = fbm2(x * 0.02 + 40, z * 0.02, 4) + 0.15 * Math.exp(-((d - 5) ** 2) / 30) - 0.12 * (t > 0.66 && t < 0.8);
-    if (forest < 0.02 + random() * 0.25) return null;
+    if (forest < 0.22 + random() * 0.4) return null;
     return { x, z, h, t, kind: speciesFor(t, random()) };
   });
 
-  const crownMat = windMaterial(shared, { vertexColors: true });
-  const palmMat = windMaterial(shared, { vertexColors: true, side: THREE.DoubleSide });
-  const barkMat = windMaterial(shared, { color: '#6b5640' });
-  const palmBark = windMaterial(shared, { color: '#8a7559' });
+  const crownMat = windMaterial(shared, { vertexColors: true, color: '#4a7a38', roughness: 0.92 });
+  const palmMat = windMaterial(shared, { vertexColors: true, color: '#3d6b32', side: THREE.DoubleSide, roughness: 0.85 });
+  const barkMat = windMaterial(shared, { color: '#6b5640', roughness: 0.95 });
+  const palmBark = windMaterial(shared, { color: '#8a7559', roughness: 0.94 });
 
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -234,7 +252,7 @@ export function createFlora(shared, { avoid = [] } = {}) {
 /* ---------- Rocks ---------- */
 
 function rockGeometry(seed) {
-  const g = new THREE.IcosahedronGeometry(1, 2);
+  const g = new THREE.IcosahedronGeometry(1, 3);
   const p = g.attributes.position;
   const v = new THREE.Vector3();
   for (let k = 0; k < p.count; k++) {
@@ -249,7 +267,7 @@ function rockGeometry(seed) {
 }
 
 function createRocks(shared, random, blocked) {
-  const items = scatter(1700, random, (x, z) => {
+  const items = scatter(420, random, (x, z) => {
     const t = progressAt(z);
     const h = heightAt(x, z);
     const d = Math.abs(x - riverX(z)) - halfWidth(z);
@@ -262,7 +280,7 @@ function createRocks(shared, random, blocked) {
     return { x, z, h, t, scale: big ? 1.6 + random() * 2.4 : 0.25 + random() * (d < 0 ? 0.9 : 0.6) };
   });
 
-  const material = new THREE.MeshLambertMaterial({ flatShading: true });
+  const material = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0.04, envMapIntensity: 0.25 });
   material.onBeforeCompile = (s) => {
     s.uniforms.uMoss = { value: new THREE.Color('#6f8a3c') };
     s.vertexShader = s.vertexShader

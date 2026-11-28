@@ -83,24 +83,16 @@ void main() {
   float bankShade = 1.0 - smoothstep(0.15, 1.0, depth);
   col *= 1.0 - bankShade * 0.25;
 
-  float lineNoise = snoise(vec3(vW.x * 1.1, (vW.z + uTime * speed) * 0.09, uTime * 0.06));
-  float lines = smoothstep(0.84, 0.9, lineNoise) * (1.0 - smoothstep(0.9, 0.97, lineNoise));
-  col = mix(col, vec3(1.0), lines * 0.45 * smoothstep(0.1, 0.6, depth));
-
-  float n = snoise(vec3(vW.xz * 0.8 + vec2(0.0, uTime * speed * 0.4), uTime * 0.3));
+  float n = snoise(vec3(vW.xz * 0.45 + vec2(0.0, uTime * speed * 0.25), uTime * 0.2));
   float foam = 1.0 - smoothstep(0.01, 0.16 + n * 0.06, depth);
   foam *= 0.55 + 0.45 * smoothstep(0.55, 0.9, snoise(vec3(vW.xz * 2.4, uTime * 0.8)));
   float ring = 1.0 - smoothstep(0.0, 0.045, abs(depth - 0.28 - n * 0.07 - sin(uTime * 1.2 + vW.z * 0.3) * 0.035));
   float rapidsFoam = smoothstep(0.58, 0.85, snoise(vec3(vW.xz * vec2(0.9, 0.35) + vec2(0.0, uTime * speed * 0.5), uTime))) * exp(-pow((t - 0.54) / 0.05, 2.0));
   col = mix(col, vec3(0.93, 0.96, 0.95), clamp(foam * 0.7 + ring * 0.35 + rapidsFoam * 0.55, 0.0, 0.85));
 
-  float spec = pow(max(dot(R, uSunDir), 0.0), 220.0) * 6.0;
-  float glitter = step(0.78, snoise(vec3(vW.xz * 2.6, uTime * 1.8))) * pow(max(dot(R, uSunDir), 0.0), 14.0) * 2.5;
-  col += uSunColor * (spec + glitter);
-
-  // Soft caustic blink in shallow water.
-  float cau = pow(1.0 - abs(snoise(vec3(vW.xz * 1.4, uTime * 0.7))), 5.0);
-  col += uSunColor * cau * (1.0 - smoothstep(0.05, 0.55, depth)) * 0.18;
+  float spec = pow(max(dot(R, normalize(uSunDir)), 0.0), 90.0) * 0.65;
+  col += uSunColor * spec;
+  col += mix(uHorizon, uSkyTop, 0.4) * fres * 0.06;
 
   float alpha = mix(0.68, 0.97, smoothstep(0.0, 1.1, depth));
   alpha = max(alpha, foam);
@@ -136,7 +128,7 @@ export function createWater(shared) {
     uLen: shared.uLen,
   };
   const river = new THREE.Mesh(
-    ribbon(3, BOUNDS.z1 + 2, 0.65, 36, (z) => halfWidth(z) * 1.45 + 1.5, () => 0),
+    ribbon(3, -860, 0.4, 48, (z) => halfWidth(z) * 1.15 + 0.8, () => 0),
     new THREE.ShaderMaterial({
       vertexShader: vertex,
       fragmentShader: riverFragment,
@@ -154,7 +146,7 @@ export function createWater(shared) {
   );
 
   const fall = new THREE.Mesh(
-    ribbon(21, 2.5, 0.25, 6, () => 1.5, (x, z) => Math.max(heightAt(x, z), 0) + 0.18),
+    ribbon(21, 2.5, 0.12, 12, () => 1.5, (x, z) => Math.max(heightAt(x, z), 0) + 0.18),
     new THREE.ShaderMaterial({
       vertexShader: vertex,
       fragmentShader: fallFragment,

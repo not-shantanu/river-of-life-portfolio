@@ -22,7 +22,8 @@ const fragmentShader = /* glsl */ `
 
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
-  vec3 tone(vec3 c, float mode) { return mode > 0.5 ? aces(c * 0.85) : clamp(c, 0.0, 1.0); }
+  // Always soft ACES — matches renderer ACESFilmic for Blender-like grade.
+  vec3 tone(vec3 c, float mode) { return aces(c * (mode > 0.5 ? 0.9 : 1.05)); }
 
   // Five taps weighted across the spectrum so the split reads as a rainbow fringe, not RGB ghosts.
   vec3 spectral(sampler2D t, vec2 uv, vec2 off) {
@@ -38,7 +39,8 @@ const fragmentShader = /* glsl */ `
     vec2 uv = vUv;
     vec2 asp = vec2(uRes.x / uRes.y, 1.0);
     vec2 c = uv - 0.5;
-    vec2 edgeCA = c * 0.004 * dot(c * asp, c * asp);
+    // Tiny fringe only — Blender/Three.js look is soft, not heavy CA.
+    vec2 edgeCA = c * 0.0016 * dot(c * asp, c * asp);
     vec3 col;
 
     if (uProgress <= 0.0) {
@@ -63,9 +65,15 @@ const fragmentShader = /* glsl */ `
       col = mix(col, vec3(0.93, 0.96, 1.0), frost * 0.45);
     }
 
-    float vig = smoothstep(1.35, 0.45, length(c * vec2(1.05, 0.85)) * 1.15);
-    col *= mix(0.92, 1.0, vig);
-    col += (hash(uv * uRes + fract(uTime) * 100.0) - 0.5) * 0.022;
+    // Soft cinematic grade + bloom (Three.js / Blender ref look).
+    float vig = smoothstep(1.5, 0.5, length(c * vec2(1.02, 0.88)) * 1.05);
+    col *= mix(0.96, 1.0, vig);
+
+    // UnrealBloom already ran — only a whisper of film grain (Awwwards Pass 5).
+    float luma = dot(col, vec3(0.299, 0.587, 0.114));
+    col = mix(vec3(luma), col, 1.03);
+    col = (col - 0.5) * 1.02 + 0.5;
+    col += (hash(uv * uRes + fract(uTime) * 100.0) - 0.5) * 0.008;
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }

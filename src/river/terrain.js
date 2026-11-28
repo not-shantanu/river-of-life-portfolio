@@ -19,7 +19,11 @@ vec3 groundColor(vec2 p, float y, float slope) {
 `;
 
 export function createTerrain(shared) {
-  const material = new THREE.MeshLambertMaterial();
+  const material = new THREE.MeshStandardMaterial({
+    roughness: 0.95,
+    metalness: 0.0,
+    envMapIntensity: 0.2,
+  });
   material.onBeforeCompile = (s) => {
     s.uniforms.uPalette = shared.uPalette;
     s.uniforms.uLen = shared.uLen;
@@ -43,7 +47,16 @@ export function createTerrain(shared) {
         float speck = snoise(vec3(vW.xz * 3.1, 5.0));
         col *= 0.9 + 0.1 * brush + 0.05 * speck;
         float wet = 1.0 - smoothstep(-0.2, 0.32, vW.y);
-        col *= mix(1.0, 0.5, wet);
+        col *= mix(1.0, 0.55, wet);
+        // Soil crumbs + pebble speckle so ground reads as land, not a gradient sheet.
+        float crumb = snoise(vec3(vW.xz * 6.5, 2.2));
+        float pebble = smoothstep(0.72, 0.9, snoise(vec3(vW.xz * 18.0, 4.0)));
+        col = mix(col, col * vec3(0.9, 0.84, 0.72), pebble * (1.0 - wet) * 0.08);
+        col *= 0.92 + 0.08 * crumb;
+        // Worn footpath ribbon a little off the river.
+        float path = 1.0 - smoothstep(0.0, 1.6, abs(snoise(vec3(vW.x * 0.02, vW.z * 0.008, 1.0)) * 8.0));
+        path *= smoothstep(1.2, 3.5, vW.y) * (1.0 - slope);
+        col = mix(col, vec3(0.62, 0.5, 0.34), path * 0.45);
         float caustic = pow(1.0 - abs(snoise(vec3(vW.xz * 0.9, uTime * 0.5))), 6.0);
         col += pal(5.0, vW.z) * caustic * wet * 0.35;
         vec4 diffuseColor = vec4(col, opacity);`,

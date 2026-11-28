@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /** Procedural basalt / sandstone albedo + matching roughness map. */
-export function makeStoneMaps({ color = '#5a5560', size = 512, grit = 0.18 } = {}) {
+export function makeStoneMaps({ color = '#5a5560', size = 1024, grit = 0.18 } = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d');
@@ -10,7 +10,7 @@ export function makeStoneMaps({ color = '#5a5560', size = 512, grit = 0.18 } = {
   ctx.fillRect(0, 0, size, size);
 
   // Mottling
-  for (let i = 0; i < 1800; i++) {
+  for (let i = 0; i < 4200; i++) {
     const x = Math.random() * size;
     const y = Math.random() * size;
     const r = 4 + Math.random() * 28;
@@ -49,7 +49,7 @@ export function makeStoneMaps({ color = '#5a5560', size = 512, grit = 0.18 } = {
   const map = new THREE.CanvasTexture(canvas);
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 8;
+  map.anisotropy = 16;
   map.repeat.set(2.5, 2.5);
 
   // Roughness from luminance noise

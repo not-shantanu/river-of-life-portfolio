@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { makeStoneMaps } from './stoneTex.js';
+import { cast, smoothBox, smoothCyl, smoothDome, smoothSphere, smoothTorus, smoothCone } from './smooth.js';
 
-const sandMaps = makeStoneMaps({ color: '#e0c49a', grit: 0.12 });
-const roseMaps = makeStoneMaps({ color: '#c99472', grit: 0.1 });
+const sandMaps = makeStoneMaps({ color: '#e0c49a', grit: 0.1, size: 512 });
+const roseMaps = makeStoneMaps({ color: '#c99472', grit: 0.08, size: 512 });
 
 function mat(maps, rough = 0.78) {
   return new THREE.MeshStandardMaterial({
@@ -10,115 +11,112 @@ function mat(maps, rough = 0.78) {
     map: maps.map,
     roughnessMap: maps.rough,
     roughness: rough,
-    metalness: 0.05,
+    metalness: 0.02,
+    envMapIntensity: 0.28,
   });
 }
 
-function cast(m) {
-  m.castShadow = true;
-  m.receiveShadow = true;
-  return m;
-}
-
-/** Dense Charminar — smooth minarets, open arches, gallery rings. */
+/** Ultra-smooth high-res Charminar. */
 export function createCharminar() {
   const g = new THREE.Group();
-  const sand = mat(sandMaps, 0.78);
-  const rose = mat(roseMaps, 0.72);
-  const cream = mat(sandMaps, 0.65);
-  const gold = new THREE.MeshStandardMaterial({ color: '#c9a45c', roughness: 0.35, metalness: 0.6 });
+  const sand = mat(sandMaps, 0.76);
+  const rose = mat(roseMaps, 0.7);
+  const cream = mat(sandMaps, 0.62);
+  const gold = new THREE.MeshStandardMaterial({ color: '#c9a45c', roughness: 0.32, metalness: 0.65 });
 
-  // Main body
-  const body = cast(new THREE.Mesh(new THREE.BoxGeometry(7.2, 5.5, 7.2, 3, 2, 3), sand));
+  const body = smoothBox(7.2, 5.5, 7.2, sand, { radius: 0.18, segments: 8 });
   body.position.y = 2.75;
   g.add(body);
 
-  // Four open arches (circle cut suggestion + depth)
-  for (const [ax, az, rotY] of [
-    [0, 3.62, 0],
-    [0, -3.62, Math.PI],
-    [3.62, 0, Math.PI / 2],
-    [-3.62, 0, -Math.PI / 2],
+  for (const [ax, az] of [
+    [0, 3.62],
+    [0, -3.62],
+    [3.62, 0],
+    [-3.62, 0],
   ]) {
-    const arch = cast(new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.35, 12, 36, Math.PI), sand));
-    arch.rotation.set(0, rotY, Math.PI);
-    arch.position.set(ax * 0.15, 3.35, az * 0.15);
-    // Place on face
-    arch.position.set(ax * 0.02, 3.4, az * 0.02);
-    // Actually put on the face plane
-    const ring = cast(new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.22, 10, 40, Math.PI), cream));
+    const ring = smoothTorus(1.4, 0.2, cream, { radial: 16, tubular: 64, arc: Math.PI });
     ring.position.set(ax, 3.35, az);
     if (Math.abs(ax) > Math.abs(az)) ring.rotation.y = Math.PI / 2;
     ring.rotation.z = Math.PI;
     g.add(ring);
+
     const voidPlane = new THREE.Mesh(
-      new THREE.CircleGeometry(1.25, 32),
-      new THREE.MeshStandardMaterial({ color: '#1a1410', emissive: '#ffb070', emissiveIntensity: 0.2, side: THREE.DoubleSide }),
+      new THREE.CircleGeometry(1.25, 64),
+      new THREE.MeshStandardMaterial({
+        color: '#1a1410',
+        emissive: '#ffb070',
+        emissiveIntensity: 0.22,
+        side: THREE.DoubleSide,
+      }),
     );
     voidPlane.position.set(ax * 0.98, 3.2, az * 0.98);
     if (Math.abs(ax) > Math.abs(az)) voidPlane.rotation.y = Math.PI / 2;
     g.add(voidPlane);
-    // Arch stem walls
+
     for (const s of [-1.45, 1.45]) {
-      const pier = cast(new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.6, 0.55, 1, 2, 1), sand));
+      const pier = smoothBox(0.55, 2.6, 0.55, sand, { radius: 0.08, segments: 5 });
       if (Math.abs(az) > Math.abs(ax)) pier.position.set(s, 1.5, az);
       else pier.position.set(ax, 1.5, s);
       g.add(pier);
     }
   }
 
-  // Galleries
-  const gal1 = cast(new THREE.Mesh(new THREE.BoxGeometry(7.9, 0.38, 7.9, 2, 1, 2), rose));
+  const gal1 = smoothBox(7.9, 0.38, 7.9, rose, { radius: 0.06, segments: 6 });
   gal1.position.y = 5.55;
   g.add(gal1);
-  const upper = cast(new THREE.Mesh(new THREE.BoxGeometry(6.3, 2.3, 6.3, 2, 2, 2), sand));
+  const upper = smoothBox(6.3, 2.3, 6.3, sand, { radius: 0.12, segments: 6 });
   upper.position.y = 6.8;
   g.add(upper);
-  const gal2 = cast(new THREE.Mesh(new THREE.BoxGeometry(6.7, 0.32, 6.7, 2, 1, 2), rose));
+  const gal2 = smoothBox(6.7, 0.32, 6.7, rose, { radius: 0.05, segments: 6 });
   gal2.position.y = 8.0;
   g.add(gal2);
 
-  // Four smooth minarets
+  // Gallery rail posts
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const post = smoothCyl(0.05, 0.05, 0.7, cream, 12);
+    post.position.set(Math.cos(a) * 3.7, 5.95, Math.sin(a) * 3.7);
+    g.add(post);
+  }
+
   for (const [mx, mz] of [
     [-3.55, -3.55],
     [3.55, -3.55],
     [-3.55, 3.55],
     [3.55, 3.55],
   ]) {
-    const shaft = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.58, 13.8, 28), sand));
+    const shaft = smoothCyl(0.46, 0.58, 13.8, sand, 64);
     shaft.position.set(mx, 6.9, mz);
     g.add(shaft);
     for (const by of [3.4, 7.0, 10.4]) {
-      const ring = cast(new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.065, 10, 28), cream));
+      const ring = smoothTorus(0.62, 0.055, cream, { radial: 12, tubular: 48 });
       ring.rotation.x = Math.PI / 2;
       ring.position.set(mx, by, mz);
       g.add(ring);
     }
-    const balcony = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 0.2, 20), rose));
+    const balcony = smoothCyl(0.88, 0.88, 0.2, rose, 48);
     balcony.position.set(mx, 11.4, mz);
     g.add(balcony);
-    // Balcony posts
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const post = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.55, 8), cream));
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const post = smoothCyl(0.035, 0.035, 0.55, cream, 12);
       post.position.set(mx + Math.cos(a) * 0.72, 11.75, mz + Math.sin(a) * 0.72);
       g.add(post);
     }
-    const dome = cast(
-      new THREE.Mesh(new THREE.SphereGeometry(0.78, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), rose),
-    );
-    dome.position.set(mx, 12.15, mz);
+    const dome = smoothDome(0.78, rose, { segments: 64 });
+    dome.position.set(mx, 12.0, mz);
     g.add(dome);
-    const tip = cast(new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.5, 12), gold));
-    tip.position.set(mx, 13.05, mz);
+    const tip = smoothCone(0.12, 0.5, gold, 24);
+    tip.position.set(mx, 12.95, mz);
     g.add(tip);
   }
 
-  const crown = cast(
-    new THREE.Mesh(new THREE.SphereGeometry(1.15, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), rose),
-  );
-  crown.position.y = 8.75;
+  const crown = smoothDome(1.15, rose, { segments: 72 });
+  crown.position.y = 8.35;
   g.add(crown);
+  const finial = smoothSphere(0.18, gold, { width: 24, height: 16 });
+  finial.position.y = 9.6;
+  g.add(finial);
 
   const glow = new THREE.PointLight('#ffd2a0', 2.2, 18, 2);
   glow.position.set(0, 3.6, 0);

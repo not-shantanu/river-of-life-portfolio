@@ -4,6 +4,8 @@ import gsap from 'gsap';
 import { ScrambleTextPlugin } from 'gsap/ScrambleTextPlugin';
 import { createLabels } from './core/labels.js';
 import { createCompositor } from './core/compositor.js';
+import { createBloomPipe } from './core/bloomPipe.js';
+import { loadOutdoorHDRI } from './core/hdri.js';
 import { createRiverScroll } from './core/riverScroll.js';
 import { createAudio } from './core/audio.js';
 import { CHAPTERS } from './river/story.js';
@@ -16,13 +18,15 @@ gsap.registerPlugin(ScrambleTextPlugin);
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 
-const renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: false, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: true, powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.NoToneMapping;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-const MAX_DPR = Math.min(window.devicePixelRatio, 1.5);
+// Hot-sharp pixels: push device pixel ratio hard.
+const MAX_DPR = Math.min(window.devicePixelRatio, 2.25);
 let dpr = MAX_DPR;
 let width = 1;
 let height = 1;
@@ -37,10 +41,11 @@ const worlds = {
 };
 
 const compositor = createCompositor();
+// Two bloom pipes so hub + world HDR buffers don't overwrite each other.
+const bloomHub = createBloomPipe(renderer);
+const bloomWorld = createBloomPipe(renderer);
 const scroll = createRiverScroll({ snaps: CHAPTERS.map((c) => c.t), snapRadius: 0.055 });
 const audio = createAudio();
-const rtA = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
-const rtB = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
 
 let mode = 'river'; // 'river' | 'world'
 let activeWorldId = null;
@@ -55,8 +60,8 @@ function resize() {
   renderer.setSize(width, height, false);
   const pw = Math.round(width * dpr);
   const ph = Math.round(height * dpr);
-  rtA.setSize(pw, ph);
-  rtB.setSize(pw, ph);
+  bloomHub.setSize(width, height, dpr);
+  bloomWorld.setSize(width, height, dpr);
   compositor.uniforms.uRes.value.set(pw, ph);
   hub.resize(width, height);
   Object.values(worlds).forEach((w) => w.resize(width, height, dpr));
@@ -256,10 +261,10 @@ function frame(now) {
   if (mode === 'river') scroll.update(dt);
 
   const state = hub.update(t, dt, scroll.p);
-  hub.render(renderer, rtA);
 
   const u = compositor.uniforms;
-  u.tA.value = rtA.texture;
+  // Awwwards chain: scene → UnrealBloom (HDR) → our grade compositor.
+  u.tA.value = bloomHub.render(hub.scene, hub.camera);
   u.uToneA.value = hub.tone;
   u.uProgress.value = mode === 'world' ? enterProgress : 0;
   u.uTime.value = t;
@@ -269,8 +274,7 @@ function frame(now) {
     const interactive = enterProgress > 0.85 && !panelsOpen();
     if (activeWorldId === 'childhood') w.update(t, dt, worldLocal, pointer, interactive);
     else w.update(t, dt, worldLocal);
-    w.render(renderer, rtB);
-    u.tB.value = rtB.texture;
+    u.tB.value = bloomWorld.render(w.scene, w.camera);
     u.uToneB.value = w.tone;
   }
 
@@ -286,17 +290,13 @@ function frame(now) {
 /* ---------- Boot ---------- */
 
 async function boot() {
-  const bar = $('.load-bar');
   const text = $('.load-text');
-  const spin = setInterval(() => {
-    bar.textContent = Array.from({ length: 9 }, () => '-=+'[Math.floor(Math.random() * 3)]).join('');
-  }, 90);
 
   const steps = [
-    ['CARVING THE RIVERBED', () => hub],
-    ['GROWING THE BANKS', () => hub],
-    ['DRAWING CHILDHOOD', () => worlds.childhood],
-    ['RAISING THE CITIES', () => worlds.pune],
+    ['Carving the riverbed', () => hub],
+    ['Growing the banks', () => hub],
+    ['Placing Nanded', () => worlds.childhood],
+    ['Raising the cities', () => worlds.pune],
   ];
 
   for (const [label, get] of steps) {
@@ -306,13 +306,24 @@ async function boot() {
     else if (w.name === 'childhood') w.update(0, 0, 0, pointer, false);
     else w.update(0, 0, 0);
     await renderer.compileAsync(w.scene, w.camera);
-    w.render(renderer, rtA);
+    bloomHub.render(w.scene, w.camera);
     await new Promise((r) => setTimeout(r, 20));
   }
 
-  text.textContent = 'THE RIVER IS READY';
-  clearInterval(spin);
-  bar.textContent = '=========';
+  text.textContent = 'Lighting the sky';
+  const hdri = await loadOutdoorHDRI();
+  if (hdri) {
+    hub.scene.environment = hdri;
+    hub.scene.environmentIntensity = 0.65;
+    Object.values(worlds).forEach((w) => {
+      if (w.scene) {
+        w.scene.environment = hdri;
+        w.scene.environmentIntensity = 0.55;
+      }
+    });
+  }
+
+  text.textContent = 'The river is ready';
   $('.loader').classList.add('ready');
   requestAnimationFrame(frame);
 }

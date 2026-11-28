@@ -21,8 +21,8 @@ export function createOcean(shared) {
     uHorizon: shared.uHorizon,
   };
 
-  // Dense ocean disc (smooth waves via vertex + fragment)
-  const oceanGeo = new THREE.CircleGeometry(240, 256);
+  // Sea in every direction past the beach — a wide plane, not a puddle disc.
+  const oceanGeo = new THREE.PlaneGeometry(2800, 2000, 160, 120);
   oceanGeo.rotateX(-Math.PI / 2);
   const oceanMat = new THREE.ShaderMaterial({
     uniforms: {
@@ -30,7 +30,7 @@ export function createOcean(shared) {
       ...uniforms,
     },
     fog: true,
-    transparent: true,
+    transparent: false,
     vertexShader: /* glsl */ `
       uniform float uTime;
       varying vec3 vW;
@@ -79,54 +79,49 @@ export function createOcean(shared) {
         float r = length(vUv - 0.5) * 2.0;
         vec3 N = normalize(vN);
         vec3 V = normalize(cameraPosition - vW);
-        float fres = pow(1.0 - max(dot(N, V), 0.0), 3.2);
-        vec3 deep = vec3(0.05, 0.18, 0.32);
-        vec3 mid = vec3(0.12, 0.42, 0.55);
-        vec3 shallow = vec3(0.35, 0.7, 0.72);
-        vec3 col = mix(shallow, mid, smoothstep(0.15, 0.55, r));
-        col = mix(col, deep, smoothstep(0.5, 0.95, r));
+        float fres = pow(1.0 - max(dot(N, V), 0.0), 4.0);
+        vec3 deep = vec3(0.04, 0.16, 0.30);
+        vec3 mid = vec3(0.08, 0.32, 0.46);
+        vec3 shallow = vec3(0.20, 0.55, 0.58);
+        vec3 col = mix(shallow, mid, smoothstep(0.0, 0.35, r));
+        col = mix(col, deep, smoothstep(0.25, 0.7, r));
         vec3 R = reflect(-V, N);
         vec3 sky = mix(uHorizon, uSkyTop, smoothstep(0.0, 0.55, R.y));
         col = mix(col, sky, fres * 0.85 + 0.08);
-        float spec = pow(max(dot(R, normalize(uSunDir)), 0.0), 180.0) * 5.0;
-        float glitter = step(0.82, snoise(vec3(vW.xz * 0.35, uTime * 1.4))) * pow(max(dot(R, normalize(uSunDir)), 0.0), 20.0) * 2.0;
-        col += uSunColor * (spec + glitter);
-        float foam = smoothstep(0.55, 0.95, vWave) * (1.0 - smoothstep(0.2, 0.7, r));
-        foam += (1.0 - smoothstep(0.0, 0.22, r)) * 0.55;
-        foam += smoothstep(0.88, 1.0, r) * 0.25;
-        col = mix(col, vec3(0.93, 0.96, 0.97), clamp(foam, 0.0, 0.85));
-        float alpha = mix(0.88, 0.98, smoothstep(0.0, 0.4, r));
-        gl_FragColor = vec4(col, alpha);
+        float spec = pow(max(dot(R, normalize(uSunDir)), 0.0), 80.0) * 0.55;
+        col += uSunColor * spec;
+        float foam = smoothstep(0.62, 0.95, vWave) * 0.35;
+        col = mix(col, vec3(0.90, 0.94, 0.95), clamp(foam, 0.0, 0.55));
+        gl_FragColor = vec4(col, 1.0);
         #include <fog_fragment>
       }
     `,
   });
   const ocean = new THREE.Mesh(oceanGeo, oceanMat);
+  ocean.position.set(0, -0.05, -1000);
   ocean.renderOrder = 2;
   group.add(ocean);
 
-  // Continuous sandy spit / beach ring around the mouth
-  const sandMat = new THREE.MeshStandardMaterial({ color: '#d2bf9a', roughness: 0.95 });
-  const beach = new THREE.Mesh(new THREE.RingGeometry(18, 72, 96, 4), sandMat);
+  // Beach where the river arrives. Sea continues past it in every direction.
+  const sandMat = new THREE.MeshStandardMaterial({
+    color: '#d8c6a0',
+    roughness: 0.96,
+    metalness: 0.0,
+    envMapIntensity: 0.15,
+  });
+  const beach = new THREE.Mesh(new THREE.CircleGeometry(70, 96), sandMat);
   beach.rotation.x = -Math.PI / 2;
-  beach.position.y = 0.05;
-  beach.scale.set(1.35, 1, 0.85);
+  beach.position.set(0, 0.1, -8);
   beach.receiveShadow = true;
   group.add(beach);
-  const spit = new THREE.Mesh(new THREE.CircleGeometry(22, 64), sandMat);
-  spit.rotation.x = -Math.PI / 2;
-  spit.position.set(42, 0.06, -18);
-  spit.scale.set(1.4, 1, 0.55);
-  spit.receiveShadow = true;
-  group.add(spit);
 
   // Rocky outcrops — high segment count
   const random = rng(77);
   const rockMat = new THREE.MeshStandardMaterial({ color: '#6e6860', roughness: 0.88, flatShading: false });
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 8; i++) {
     const a = random() * Math.PI * 2;
-    const rad = 35 + random() * 90;
-    const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(1.2 + random() * 2.8, 2), rockMat);
+    const rad = 28 + random() * 36;
+    const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(1.2 + random() * 2.8, 3), rockMat);
     const p = rock.geometry.attributes.position;
     for (let k = 0; k < p.count; k++) {
       const vx = p.getX(k);
@@ -144,12 +139,12 @@ export function createOcean(shared) {
 
   // Lighthouse on a spit
   const lightHouse = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.6, 1.2, 24), new THREE.MeshStandardMaterial({ color: '#cfc6b8', roughness: 0.85 }));
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.6, 1.2, 48), new THREE.MeshStandardMaterial({ color: '#cfc6b8', roughness: 0.85 }));
   base.position.y = 0.6;
   base.castShadow = true;
   lightHouse.add(base);
   const tower = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.1, 1.5, 14, 32),
+    new THREE.CylinderGeometry(1.1, 1.5, 14, 64),
     new THREE.MeshStandardMaterial({ color: '#f2efe8', roughness: 0.75 }),
   );
   tower.position.y = 8;
@@ -158,19 +153,19 @@ export function createOcean(shared) {
   // Red bands
   for (const by of [4, 8, 12]) {
     const band = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.52 - by * 0.02, 1.55 - by * 0.02, 0.7, 32),
+      new THREE.CylinderGeometry(1.52 - by * 0.02, 1.55 - by * 0.02, 0.7, 64),
       new THREE.MeshStandardMaterial({ color: '#c23b2e', roughness: 0.7 }),
     );
     band.position.y = by;
     lightHouse.add(band);
   }
   const lanternRoom = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.4, 1.4, 1.6, 24),
+    new THREE.CylinderGeometry(1.4, 1.4, 1.6, 48),
     new THREE.MeshStandardMaterial({ color: '#222', metalness: 0.4, roughness: 0.4, emissive: '#ffb46b', emissiveIntensity: 0.35 }),
   );
   lanternRoom.position.y = 15.2;
   lightHouse.add(lanternRoom);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.7, 1.4, 24), new THREE.MeshStandardMaterial({ color: '#2a2a28', metalness: 0.5, roughness: 0.4 }));
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.7, 1.4, 48), new THREE.MeshStandardMaterial({ color: '#2a2a28', metalness: 0.5, roughness: 0.4 }));
   roof.position.y = 16.6;
   lightHouse.add(roof);
   const beacon = new THREE.PointLight('#ffd7a0', 4.5, 80, 2);
@@ -182,18 +177,20 @@ export function createOcean(shared) {
   // Distant ship silhouette
   const ship = new THREE.Group();
   const hull = new THREE.Mesh(
-    new THREE.BoxGeometry(18, 3, 5, 4, 2, 2),
+    new THREE.CapsuleGeometry(2.4, 14, 8, 24),
     new THREE.MeshStandardMaterial({ color: '#2c3238', roughness: 0.7 }),
   );
+  hull.rotation.z = Math.PI / 2;
   hull.position.y = 1.2;
+  hull.scale.set(1, 1, 0.55);
   ship.add(hull);
   const superstructure = new THREE.Mesh(
-    new THREE.BoxGeometry(6, 3.5, 4, 2, 2, 2),
+    new THREE.BoxGeometry(6, 3.5, 4, 4, 3, 3),
     new THREE.MeshStandardMaterial({ color: '#d8d2c6', roughness: 0.8 }),
   );
   superstructure.position.set(-2, 4, 0);
   ship.add(superstructure);
-  const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 3.2, 16), new THREE.MeshStandardMaterial({ color: '#8a3a32' }));
+  const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 3.2, 32), new THREE.MeshStandardMaterial({ color: '#8a3a32' }));
   funnel.position.set(-1, 7, 0);
   ship.add(funnel);
   ship.position.set(-70, 0.5, -90);
