@@ -103,7 +103,7 @@ export function createBirds(shared, count = 48) {
   }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
-  const uniforms = { uTime: shared.uTime, uPixel: { value: 1 } };
+  const uniforms = { uTime: shared.uTime, uPixel: { value: 1 }, uAmbient: shared.uAmbient ?? { value: new THREE.Color(1, 1, 1) } };
   const mat = new THREE.ShaderMaterial({
     uniforms,
     transparent: true,
@@ -125,6 +125,7 @@ export function createBirds(shared, count = 48) {
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform vec3 uAmbient;
       varying float vA;
       void main() {
         vec2 c = gl_PointCoord - 0.5;
@@ -132,7 +133,7 @@ export function createBirds(shared, count = 48) {
         float wing = smoothstep(0.08, 0.0, abs(c.y + abs(c.x) * 0.55) - 0.02);
         float a = wing * vA * (1.0 - smoothstep(0.35, 0.5, length(c)));
         if (a < 0.02) discard;
-        gl_FragColor = vec4(vec3(0.12, 0.14, 0.18), a);
+        gl_FragColor = vec4(vec3(0.12, 0.14, 0.18) * uAmbient, a);
       }
     `,
   });
@@ -162,6 +163,7 @@ export function createMotes(shared, count = 900, box = new THREE.Vector3(52, 16,
     uBox: { value: box },
     uColor: shared.uSunColor,
     uPixel: { value: 1 },
+    uUnlit: shared.uUnlit ?? { value: 1 },
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
@@ -185,11 +187,12 @@ export function createMotes(shared, count = 900, box = new THREE.Vector3(52, 16,
     `,
     fragmentShader: /* glsl */ `
       uniform vec3 uColor;
+      uniform float uUnlit;
       varying float vA;
       void main() {
         float d = length(gl_PointCoord - 0.5);
         float a = smoothstep(0.5, 0.0, d) * vA;
-        gl_FragColor = vec4(uColor * 0.55 + 0.25, a * 0.75);
+        gl_FragColor = vec4((uColor * 0.55 + 0.25) * uUnlit, a * 0.75);
       }
     `,
     transparent: true,

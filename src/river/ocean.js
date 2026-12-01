@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { noise } from '../lib/noise.js';
-import { LEN, riverX, heightAt } from './land.js';
+import { LEN, riverX, heightAt, heightGLSL } from './land.js';
 import { rng } from '../lib/jsnoise.js';
+import { rockGeometry, rockMaterial } from './rocks.js';
+import buildCuttySark from '../vendor/railisland-cutty-sark.js';
 
 /**
  * Detailed ocean mouth at the end of the river:
@@ -19,10 +21,16 @@ export function createOcean(shared) {
     uSunColor: shared.uSunColor,
     uSkyTop: shared.uSkyTop,
     uHorizon: shared.uHorizon,
+    uHeight: shared.uHeight,
+    uHeightBounds: shared.uHeightBounds,
+    uAmbient: shared.uAmbient,
+    uMouth: { value: new THREE.Vector2(xMouth, zMouth) },
+    uSkyCube: shared.uSkyCube,
   };
 
   // Sea in every direction past the beach — a wide plane, not a puddle disc.
-  const oceanGeo = new THREE.PlaneGeometry(2800, 2000, 160, 120);
+  // Out to the far plane so the sea meets the physical horizon instead of a cut edge.
+  const oceanGeo = new THREE.PlaneGeometry(17000, 9000, 260, 160);
   oceanGeo.rotateX(-Math.PI / 2);
   const oceanMat = new THREE.ShaderMaterial({
     uniforms: {
@@ -33,31 +41,16 @@ export function createOcean(shared) {
     transparent: false,
     vertexShader: /* glsl */ `
       uniform float uTime;
+      uniform vec2 uMouth;
       varying vec3 vW;
-      varying vec2 vUv;
-      varying float vWave;
-      varying vec3 vN;
       ${noise}
       #include <fog_pars_vertex>
-      float waveH(vec2 xz) {
-        float w1 = snoise(vec3(xz * 0.035, uTime * 0.35));
-        float w2 = snoise(vec3(xz * 0.09 + 4.0, uTime * 0.55));
-        float w3 = snoise(vec3(xz * 0.22, uTime * 0.9));
-        return w1 * 0.55 + w2 * 0.28 + w3 * 0.12;
-      }
       void main() {
-        vUv = uv;
         vec3 p = position;
-        float r = length(p.xz);
-        float amp = 0.55 + smoothstep(30.0, 160.0, r) * 1.4;
-        vWave = waveH(p.xz);
-        float e = 0.45;
-        float hx = waveH(p.xz + vec2(e, 0.0)) - waveH(p.xz - vec2(e, 0.0));
-        float hz = waveH(p.xz + vec2(0.0, e)) - waveH(p.xz - vec2(0.0, e));
-        vN = normalize(vec3(-hx * amp, e * 2.0, -hz * amp));
-        p.y += vWave * amp;
         vW = (modelMatrix * vec4(p, 1.0)).xyz;
-        vN = normalize(mat3(modelMatrix) * vN);
+        // Geometric swell only near the mouth, where the grid is fine enough to carry it.
+        float near = 1.0 - smoothstep(120.0, 400.0, length(vW.xz - uMouth));
+        vW.y += snoise(vec3(vW.xz * 0.03, uTime * 0.3)) * 0.2 * near;
         vec4 mvPosition = viewMatrix * vec4(vW, 1.0);
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
@@ -67,71 +60,99 @@ export function createOcean(shared) {
       uniform float uTime;
       uniform vec3 uSunDir;
       uniform vec3 uSunColor;
-      uniform vec3 uSkyTop;
-      uniform vec3 uHorizon;
+      uniform vec2 uMouth;
+      uniform vec3 uAmbient;
+      uniform samplerCube uSkyCube;
       varying vec3 vW;
-      varying vec2 vUv;
-      varying float vWave;
-      varying vec3 vN;
       ${noise}
+      ${heightGLSL}
       #include <fog_pars_fragment>
+
+      // Slope of a noise octave; fades out before it gets smaller than a pixel.
+      vec2 chop(vec2 p, float f, float a, float speed, float fp) {
+        float lod = 1.0 - smoothstep(0.15, 0.6, fp * f);
+        if (lod <= 0.0) return vec2(0.0);
+        vec3 q = vec3(p * f, uTime * speed);
+        float e = 0.15;
+        float c = snoise(q);
+        return vec2(snoise(q + vec3(e, 0.0, 0.0)) - c, snoise(q + vec3(0.0, e, 0.0)) - c) * (a * f / e) * lod;
+      }
+
       void main() {
-        float r = length(vUv - 0.5) * 2.0;
-        vec3 N = normalize(vN);
+        float depth = -landHeight(vW.xz);
+        if (depth < -0.05) discard;
+        vec2 p = vW.xz;
+        float fp = max(length(fwidth(p)), 0.001);
+
+        // Swell rolling in from the open sea: directional sine trains, band-limited by pixel footprint.
+        vec2 g = vec2(0.0);
+        for (int i = 0; i < 9; i++) {
+          float fi = float(i);
+          float ang = -1.75 + sin(fi * 2.3) * (0.4 + fi * 0.08);
+          vec2 d = vec2(cos(ang), sin(ang));
+          float k = 0.05 * pow(1.65, fi);
+          float a = 0.6 / pow(1.85, fi);
+          float lod = 1.0 - smoothstep(0.2, 0.9, fp * k);
+          g += d * (k * a * cos(dot(d, p) * k - sqrt(9.8 * k) * uTime + fi * 1.9)) * lod;
+        }
+        g += chop(p, 0.18, 0.22, 0.25, fp);
+        g += chop(p + 31.0, 0.6, 0.06, 0.5, fp);
+        // Calmer inside the bay, so the shallows read as clear water rather than chop.
+        float bay = smoothstep(0.0, 2.5, depth);
+        vec3 N = normalize(vec3(-g.x * (0.35 + 0.65 * bay), 1.0, -g.y * (0.35 + 0.65 * bay)));
+
         vec3 V = normalize(cameraPosition - vW);
-        float fres = pow(1.0 - max(dot(N, V), 0.0), 4.0);
-        vec3 deep = vec3(0.04, 0.16, 0.30);
-        vec3 mid = vec3(0.08, 0.32, 0.46);
-        vec3 shallow = vec3(0.20, 0.55, 0.58);
-        vec3 col = mix(shallow, mid, smoothstep(0.0, 0.35, r));
-        col = mix(col, deep, smoothstep(0.25, 0.7, r));
+        float NdV = max(dot(N, V), 0.0);
+        float F = 0.02 + 0.98 * pow(1.0 - NdV, 5.0);
         vec3 R = reflect(-V, N);
-        vec3 sky = mix(uHorizon, uSkyTop, smoothstep(0.0, 0.55, R.y));
-        col = mix(col, sky, fres * 0.85 + 0.08);
-        float spec = pow(max(dot(R, normalize(uSunDir)), 0.0), 80.0) * 0.55;
-        col += uSunColor * spec;
-        float foam = smoothstep(0.62, 0.95, vWave) * 0.35;
-        col = mix(col, vec3(0.90, 0.94, 0.95), clamp(foam, 0.0, 0.55));
+        R.y = max(R.y, 0.015);
+        vec3 sky = textureCube(uSkyCube, R).rgb;
+
+        // Water body: turquoise over the sand shelf, deep blue offshore.
+        float far = smoothstep(0.0, 700.0, length(p - uMouth));
+        vec3 shallow = vec3(0.10, 0.34, 0.33);
+        vec3 mid = vec3(0.03, 0.15, 0.20);
+        vec3 deep = vec3(0.012, 0.06, 0.10);
+        vec3 body = mix(shallow, mid, smoothstep(0.1, 2.2, depth));
+        body = mix(body, deep, max(smoothstep(2.0, 9.0, depth), far));
+        // Light scattered up through wave faces turned towards the sun.
+        float sss = pow(max(dot(V, -normalize(uSunDir + vec3(0.0, -0.6, 0.0))), 0.0), 3.0) * max(N.y - 0.9, 0.0) * 6.0;
+        body += vec3(0.03, 0.12, 0.11) * sss;
+        vec3 col = body * uAmbient;
+        col = mix(col, sky, F);
+
+        // Sun glint: tight sparkles close by, a broad path towards the horizon.
+        vec3 L = normalize(uSunDir);
+        float shin = mix(900.0, 60.0, smoothstep(0.05, 2.5, fp));
+        float glint = pow(max(dot(R, L), 0.0), shin) * shin * 0.02;
+        col += uSunColor * glint * F * 6.0;
+
+        // Surf on the beach and a ring around the stacks.
+        float n = snoise(vec3(p * 0.3, uTime * 0.4));
+        float surf = 1.0 - smoothstep(0.02, 0.32 + n * 0.12, depth);
+        surf *= 0.55 + 0.45 * smoothstep(0.25, 0.8, snoise(vec3(p * 1.6, uTime * 0.7)));
+        col = mix(col, vec3(0.92, 0.95, 0.96) * uAmbient, clamp(surf * 0.8, 0.0, 0.8));
         gl_FragColor = vec4(col, 1.0);
         #include <fog_fragment>
       }
     `,
   });
   const ocean = new THREE.Mesh(oceanGeo, oceanMat);
-  ocean.position.set(0, -0.05, -1000);
+  ocean.position.set(0, -0.32, -4400);
   ocean.renderOrder = 2;
   group.add(ocean);
 
-  // Beach where the river arrives. Sea continues past it in every direction.
-  const sandMat = new THREE.MeshStandardMaterial({
-    color: '#d8c6a0',
-    roughness: 0.96,
-    metalness: 0.0,
-    envMapIntensity: 0.15,
-  });
-  const beach = new THREE.Mesh(new THREE.CircleGeometry(70, 96), sandMat);
-  beach.rotation.x = -Math.PI / 2;
-  beach.position.set(0, 0.1, -8);
-  beach.receiveShadow = true;
-  group.add(beach);
-
-  // Rocky outcrops — high segment count
+  // Sea stacks: wet, dark, no moss.
   const random = rng(77);
-  const rockMat = new THREE.MeshStandardMaterial({ color: '#6e6860', roughness: 0.88, flatShading: false });
+  const rockMat = rockMaterial({ color: '#6e6860', moss: 0 });
   for (let i = 0; i < 8; i++) {
     const a = random() * Math.PI * 2;
     const rad = 28 + random() * 36;
-    const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(1.2 + random() * 2.8, 3), rockMat);
-    const p = rock.geometry.attributes.position;
-    for (let k = 0; k < p.count; k++) {
-      const vx = p.getX(k);
-      const vy = p.getY(k);
-      const vz = p.getZ(k);
-      const n = Math.sin(vx * 3.1 + i) * 0.12 + Math.cos(vz * 2.7) * 0.1;
-      p.setXYZ(k, vx * (1 + n), vy * (0.55 + random() * 0.2), vz * (1 + n));
-    }
-    rock.geometry.computeVertexNormals();
-    rock.position.set(Math.cos(a) * rad, 0.2, Math.sin(a) * rad * 0.7 - 5);
+    const size = 1.2 + random() * 2.8;
+    const rock = new THREE.Mesh(rockGeometry(30 + i, 3), rockMat);
+    rock.scale.set(size, size * (0.75 + random() * 0.35), size);
+    rock.rotation.y = random() * Math.PI * 2;
+    rock.position.set(Math.cos(a) * rad, -0.35, Math.sin(a) * rad * 0.7 - 5);
     rock.castShadow = true;
     rock.receiveShadow = true;
     group.add(rock);
@@ -139,8 +160,8 @@ export function createOcean(shared) {
 
   // Lighthouse on a spit
   const lightHouse = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.6, 1.2, 48), new THREE.MeshStandardMaterial({ color: '#cfc6b8', roughness: 0.85 }));
-  base.position.y = 0.6;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.9, 4.2, 48), new THREE.MeshStandardMaterial({ color: '#cfc6b8', roughness: 0.85 }));
+  base.position.y = -0.9;
   base.castShadow = true;
   lightHouse.add(base);
   const tower = new THREE.Mesh(
@@ -168,33 +189,18 @@ export function createOcean(shared) {
   const roof = new THREE.Mesh(new THREE.ConeGeometry(1.7, 1.4, 48), new THREE.MeshStandardMaterial({ color: '#2a2a28', metalness: 0.5, roughness: 0.4 }));
   roof.position.y = 16.6;
   lightHouse.add(roof);
-  const beacon = new THREE.PointLight('#ffd7a0', 4.5, 80, 2);
-  beacon.position.y = 15.2;
-  lightHouse.add(beacon);
-  lightHouse.position.set(48, heightAt(xMouth + 48, zMouth - 20), -25);
+  lightHouse.position.set(48, Math.max(heightAt(xMouth + 48, zMouth - 25), 0), -25);
   group.add(lightHouse);
 
-  // Distant ship silhouette
-  const ship = new THREE.Group();
-  const hull = new THREE.Mesh(
-    new THREE.CapsuleGeometry(2.4, 14, 8, 24),
-    new THREE.MeshStandardMaterial({ color: '#2c3238', roughness: 0.7 }),
-  );
-  hull.rotation.z = Math.PI / 2;
-  hull.position.y = 1.2;
-  hull.scale.set(1, 1, 0.55);
-  ship.add(hull);
-  const superstructure = new THREE.Mesh(
-    new THREE.BoxGeometry(6, 3.5, 4, 4, 3, 3),
-    new THREE.MeshStandardMaterial({ color: '#d8d2c6', roughness: 0.8 }),
-  );
-  superstructure.position.set(-2, 4, 0);
-  ship.add(superstructure);
-  const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 3.2, 32), new THREE.MeshStandardMaterial({ color: '#8a3a32' }));
-  funnel.position.set(-1, 7, 0);
-  ship.add(funnel);
-  ship.position.set(-70, 0.5, -90);
-  ship.rotation.y = 0.4;
+  // A clipper under full sail heading out to the open sea. Model waterline sits at y ≈ 6.3.
+  const ship = buildCuttySark(THREE, [], false);
+  const shipScale = 0.42;
+  ship.scale.setScalar(shipScale);
+  ship.position.set(-78, -0.32 - 6.3 * shipScale, -120);
+  ship.rotation.y = 0.55;
+  ship.traverse((o) => {
+    if (o.isMesh) o.castShadow = o.receiveShadow = true;
+  });
   group.add(ship);
 
   return {

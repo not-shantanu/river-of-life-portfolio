@@ -19,12 +19,8 @@ export const riverX = (z) => Math.sin(z * 0.011) * 30 + Math.sin(z * 0.027 + 1.3
 
 export function halfWidth(z) {
   const t = progressAt(z);
-  let w = 2.2 + 12 * Math.pow(smooth(0, 1, t), 1.15);
-  w *= 1 - 0.35 * bump(t, 0.54, 0.05);
-  w += 7 * bump(t, 0.72, 0.07);
-  // Widen slightly into the beach, then the sea takes over.
-  w += 6 * smooth(0.8, 0.9, t);
-  return w;
+  // A spring-fed stream that keeps growing all the way down, opening into the estuary at the coast.
+  return 2.2 + 16 * Math.pow(t, 1.2) + 5 * smooth(0.8, 0.92, t);
 }
 
 // Distance from the channel, with the channel closed off in a rounded pool at the spring.
@@ -56,8 +52,13 @@ function rawHeight(x, z) {
   const cliff = smooth(8, 28, z) * smooth(W + 6, W + 30, dd);
   land += cliff * (10 + fbm2(x * 0.06, 7, 3) * 3);
 
-  return bed + (land - bed) * bank;
+  // Coastline: the land shelves under the sea past the ocean chapter, with a ragged shore.
+  const shore = smooth(0.955, 0.99, t + fbm2(x * 0.018, 3.3, 3) * 0.012);
+  return (bed + (land - bed) * bank) * (1 - shore) + (-2.6 + fbm2(x * 0.05, z * 0.05, 2) * 0.4) * shore;
 }
+
+// 0 on land, 1 out at sea. Shared by the outer skirt so the horizon past the mouth stays open water.
+const seaward = (z) => smooth(-960, -1010, z);
 
 /* ---------- Height field ---------- */
 
@@ -167,6 +168,7 @@ export function outerGeometry() {
     const ridge = Math.max(0, fbm2(x * 0.004 + 8, z * 0.004, 5) + 0.35);
     let h = rawHeight(clamp(x, BOUNDS.x0, BOUNDS.x1), clamp(z, BOUNDS.z1, BOUNDS.z0));
     h += ridge * smooth(40, 420, edge) * 120 + fbm2(x * 0.02, z * 0.02, 3) * 5 * smooth(20, 80, edge);
+    h = h * (1 - seaward(z)) - 4 * seaward(z);
     p.setY(k, inside ? h - 30 : inset(0) ? h - 0.5 : h);
   }
   g.computeVertexNormals();
