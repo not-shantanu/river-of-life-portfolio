@@ -41,10 +41,9 @@ const worlds = {
 };
 
 const compositor = createCompositor();
-// Two bloom pipes so hub + world HDR buffers don't overwrite each other.
-const bloomHub = createBloomPipe(renderer);
+// The hub has its own atmosphere chain; worlds keep the bloom pipe so their buffers never collide.
 const bloomWorld = createBloomPipe(renderer);
-const scroll = createRiverScroll({ snaps: CHAPTERS.map((c) => c.t), snapRadius: 0.055 });
+const scroll = createRiverScroll();
 const audio = createAudio();
 
 let mode = 'river'; // 'river' | 'world'
@@ -60,7 +59,6 @@ function resize() {
   renderer.setSize(width, height, false);
   const pw = Math.round(width * dpr);
   const ph = Math.round(height * dpr);
-  bloomHub.setSize(width, height, dpr);
   bloomWorld.setSize(width, height, dpr);
   compositor.uniforms.uRes.value.set(pw, ph);
   hub.resize(width, height);
@@ -263,9 +261,10 @@ function frame(now) {
   const state = hub.update(t, dt, scroll.p);
 
   const u = compositor.uniforms;
-  // Awwwards chain: scene → UnrealBloom (HDR) → our grade compositor.
-  u.tA.value = bloomHub.render(hub.scene, hub.camera);
+  // Hub: scene → AO → clouds + sky + aerial perspective → bloom (HDR) → our grade compositor.
+  u.tA.value = hub.render();
   u.uToneA.value = hub.tone;
+  u.uExposureA.value = hub.exposure;
   u.uProgress.value = mode === 'world' ? enterProgress : 0;
   u.uTime.value = t;
 
@@ -306,15 +305,15 @@ async function boot() {
     else if (w.name === 'childhood') w.update(0, 0, 0, pointer, false);
     else w.update(0, 0, 0);
     await renderer.compileAsync(w.scene, w.camera);
-    bloomHub.render(w.scene, w.camera);
+    if (w === hub) hub.render();
+    else bloomWorld.render(w.scene, w.camera);
     await new Promise((r) => setTimeout(r, 20));
   }
 
   text.textContent = 'Lighting the sky';
-  const hdri = await loadOutdoorHDRI();
+  const [hdri] = await Promise.all([loadOutdoorHDRI(), hub.atmos.ready]);
+  hub.update(0, 0, 0);
   if (hdri) {
-    hub.scene.environment = hdri;
-    hub.scene.environmentIntensity = 0.65;
     Object.values(worlds).forEach((w) => {
       if (w.scene) {
         w.scene.environment = hdri;
