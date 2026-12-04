@@ -177,12 +177,12 @@ body[data-mode='world'] .logo {
   font-family: var(--block);
   font-size: 26px;
 }
-body[data-world='childhood'] .title-world h1 {
-  font-family: var(--block);
-  color: var(--paper);
-  -webkit-text-stroke: 3px var(--ink);
-  paint-order: stroke fill;
-  text-shadow: 6px 6px 0 var(--paper-shadow);
+.title-world h1 {
+  font-size: clamp(40px, 5vw, 76px);
+  text-shadow: none;
+}
+body.study-focus .title-world {
+  opacity: 0;
 }
 
 .enter-cta {
@@ -195,19 +195,42 @@ body[data-world='childhood'] .title-world h1 {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
+  gap: 14px;
   pointer-events: auto;
-  padding: 10px 14px;
-  background: rgba(28, 36, 48, 0.52);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  max-width: min(280px, 42vw);
+  padding: 22px 24px 24px;
+  background: #fff;
+  color: var(--ink);
+  border-radius: 4px;
+  box-shadow: 0 24px 60px rgba(20, 30, 40, 0.28), 0 2px 8px rgba(20, 30, 40, 0.12);
+  width: min(420px, calc(100vw - 2 * var(--pad)));
+  font-size: 12px;
+}
+.enter-cta [data-cta-meta] {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+.enter-cta [data-enter-btn] {
+  order: 3;
+  align-self: stretch;
+  padding: 14px 18px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+.enter-cta [data-enter-btn]:hover {
+  background-color: #000;
 }
 .enter-cta .docks {
-  max-width: 420px;
+  margin: 0;
   text-transform: none;
-  letter-spacing: 0.02em;
-  opacity: 0.7;
+  font-size: 13px;
+  line-height: 1.55;
+  letter-spacing: 0.01em;
+  opacity: 0.78;
 }
 .enter-cta[hidden],
 .leave[hidden],
@@ -342,6 +365,60 @@ body[data-world='childhood'] .title-world h1 {
 .label-ice.on .label-body {
   opacity: 1;
   transition-delay: 0.35s;
+}
+
+.label-hot {
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+.label-hot.on {
+  opacity: 1;
+}
+.label-hot .dot {
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(20, 30, 40, 0.35);
+}
+.label-hot .dot::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  animation: hot-pulse 2s ease-out infinite;
+}
+@keyframes hot-pulse {
+  from {
+    transform: scale(0.5);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+.label-hot .tag {
+  position: absolute;
+  left: 14px;
+  top: -12px;
+  padding: 5px 10px;
+  background: #fff;
+  color: var(--ink);
+  border-radius: 3px;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(20, 30, 40, 0.22);
+  opacity: 0;
+  transform: translateX(-6px);
+  transition: opacity 0.25s, transform 0.25s;
+}
+.label-hot.hover .tag {
+  opacity: 1;
+  transform: none;
 }
 
 .label-card .pin {

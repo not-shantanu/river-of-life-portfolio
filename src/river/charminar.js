@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { masonryMaterial } from './masonry.js';
 
 /*
- * Charminar at real scale, in metres: a 20 m square with an 11 m pointed arch on each face
- * (clocks above them), an arcaded upper storey and a pierced parapet, and four 56 m faceted
+ * Charminar in metres, with compacted minarets: a 20 m square with an 11 m pointed arch on each face
+ * (clocks above them), an arcaded upper storey and a pierced parapet, and four 48 m faceted
  * minarets with a double balcony and an onion dome over a ring of petals.
  */
 
@@ -191,28 +191,31 @@ function minaret({ stone, light, shade, deep, brass }, x, z) {
   balcony(1.9, 2.45, UPPER_TOP, false);
   shaft(1.8, UPPER_TOP + 0.4, ROOF_TOP);
   band(2.0, ROOF_TOP, 0.35);
-  shaft(1.5, ROOF_TOP + 0.35, 40);
-  for (const y of [34, 37]) band(1.62, y);
-  balcony(1.5, 2.35, 40, true);
-  shaft(1.3, 40.4, 46.8);
-  band(1.42, 43.5);
-  balcony(1.3, 2.1, 46.8, true);
+  // Two compact stages above the roof keep the minarets from looking drawn out.
+  const B1 = ROOF_TOP + 5.6;
+  const B2 = B1 + 4.8;
+  shaft(1.5, ROOF_TOP + 0.35, B1);
+  for (const y of [ROOF_TOP + 2.0, ROOF_TOP + 3.8]) band(1.62, y);
+  balcony(1.5, 2.35, B1, true);
+  shaft(1.3, B1 + 0.4, B2);
+  band(1.42, (B1 + 0.4 + B2) / 2);
+  balcony(1.3, 2.1, B2, true);
 
   // Drum with blind arches, a petal ring, the onion dome and its brass finial.
-  add(faceted(new THREE.CylinderGeometry(1.15, 1.15, 2.2, 16)), stone, 48.3);
+  add(faceted(new THREE.CylinderGeometry(1.15, 1.15, 2.2, 16)), stone, B2 + 1.5);
   for (let i = 0; i < 8; i++) {
     // On alternate faces of the 16-sided drum.
     const a = (i * Math.PI) / 4 + (3 * Math.PI) / 16;
     const shape = new THREE.Shape([new THREE.Vector2(-0.24, 0), ...archPoints(0.24, 1.1, 0.35, 0, 4), new THREE.Vector2(0.24, 0)]);
-    const niche = add(new THREE.ShapeGeometry(shape), deep, 47.5);
+    const niche = add(new THREE.ShapeGeometry(shape), deep, B2 + 0.7);
     niche.position.x = Math.cos(a) * 1.13;
     niche.position.z = Math.sin(a) * 1.13;
     niche.rotation.y = Math.PI / 2 - a;
   }
-  add(new THREE.CylinderGeometry(1.38, 1.25, 0.25, 24), light, 49.5);
+  add(new THREE.CylinderGeometry(1.38, 1.25, 0.25, 24), light, B2 + 2.7);
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;
-    const petal = add(new THREE.SphereGeometry(0.45, 8, 6), light, 49.85);
+    const petal = add(new THREE.SphereGeometry(0.45, 8, 6), light, B2 + 3.05);
     petal.scale.set(0.55, 0.9, 0.2);
     // Leaves cupping the base of the dome.
     petal.position.x = Math.cos(a) * 1.33;
@@ -224,9 +227,9 @@ function minaret({ stone, light, shade, deep, brass }, x, z) {
   const profile = [
     [0, 0], [1.25, 0], [1.48, 0.4], [1.6, 1.0], [1.55, 1.7], [1.28, 2.4], [0.85, 3.0], [0.4, 3.5], [0.14, 3.85], [0, 3.95],
   ].map(([r, y]) => new THREE.Vector2(r * 0.85, y));
-  add(new THREE.LatheGeometry(profile, 28), light, 49.7);
-  add(new THREE.SphereGeometry(0.22, 12, 8), brass, 53.8);
-  add(new THREE.SphereGeometry(0.15, 12, 8), brass, 54.3);
-  add(new THREE.ConeGeometry(0.07, 1.6, 8), brass, 55.2);
+  add(new THREE.LatheGeometry(profile, 28), light, B2 + 2.9);
+  add(new THREE.SphereGeometry(0.22, 12, 8), brass, B2 + 7.0);
+  add(new THREE.SphereGeometry(0.15, 12, 8), brass, B2 + 7.5);
+  add(new THREE.ConeGeometry(0.07, 1.6, 8), brass, B2 + 8.4);
   return g;
 }

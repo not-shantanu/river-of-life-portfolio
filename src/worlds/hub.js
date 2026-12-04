@@ -85,7 +85,7 @@ export function createHub(renderer, labels) {
   const landmarks = createLandmarks(labels);
   scene.add(landmarks.group);
 
-  // Trees and stones keep clear of every city and of the pier and beacon on the bank.
+  // Trees and stones keep clear of every city and of the bank in front of it.
   const avoid = landmarks.stations.flatMap((s) => [...(s.footprint ? [s.footprint] : []), [s.x, s.z + 12, 10]]);
   scene.add(createFlora(shared, { avoid }));
 
