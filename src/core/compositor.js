@@ -22,6 +22,7 @@ const fragmentShader = /* glsl */ `
   ${noise}
 
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  vec2 rot(vec2 p, float a) { float s = sin(a), k = cos(a); return mat2(k, s, -s, k) * p; }
   vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
   // Always soft ACES — matches renderer ACESFilmic for Blender-like grade.
   vec3 tone(vec3 c, float mode) { return aces(c * (mode > 0.5 ? 0.9 : 1.05)); }
@@ -81,23 +82,37 @@ const fragmentShader = /* glsl */ `
     if (uProgress <= 0.0) {
       col = toneRiver(spectral(tA, uv, edgeCA));
     } else {
-      vec2 q = uv * asp;
-      float diag = uv.y + (uv.x - 0.5) * 0.35;
-      float crack = (abs(snoise(vec3(q * 7.0, 0.0))) - 0.35) * 0.05 + snoise(vec3(q * 1.7, 4.0)) * 0.06;
-      float d = diag + crack - mix(-0.4, 1.4, uProgress);
-      float band = 1.0 - smoothstep(0.0, 0.16, abs(d));
+      // Portal: a ring opens at the centre, the river swirls into it and the world shows through.
+      float e = uProgress;
+      float open = smoothstep(0.0, 1.0, e);
+      float mid = sin(3.14159 * e);
+      vec2 p = c * asp;
+      float r = length(p);
+      float ang = atan(p.y, p.x);
+      float R = pow(e, 1.6) * 1.6;
+      float wob = (snoise(vec3(cos(ang) * 1.5, sin(ang) * 1.5, uTime * 0.9)) * 0.5 + snoise(vec3(p * 5.0, uTime * 1.3)) * 0.25) * 0.05 * R;
+      float d = r - R - wob;
 
-      vec2 cell = floor(uv * vec2(24.0, 40.0));
-      float h = hash(cell + floor(uTime * 10.0));
-      vec2 disp = vec2((h - 0.5) * 0.07 * step(0.6, h), 0.0) * band;
-      vec2 off = vec2(0.014, 0.004) * band + edgeCA;
+      float pull = exp(-max(d, 0.0) * 3.5) * mid;
+      vec2 pa = rot(p, pull * 1.4) * (1.0 + pull * 0.35);
+      float inside = clamp(-d / max(R, 1e-3), 0.0, 1.0);
+      vec2 pb = rot(p, -(1.0 - e) * 1.2 * (1.0 - inside)) * mix(0.55, 1.0, open);
 
-      vec3 a = toneRiver(spectral(tA, uv + vec2(0.0, uProgress * 0.1) + disp, off));
-      vec3 b = tone(spectral(tB, uv - vec2(0.0, (1.0 - uProgress) * 0.1) + disp, off), uToneB);
-      col = mix(a, b, smoothstep(0.003, -0.003, d));
+      vec3 a = toneRiver(spectral(tA, pa / asp + 0.5, edgeCA));
+      vec3 b = tone(spectral(tB, pb / asp + 0.5, edgeCA), uToneB);
+      float m = smoothstep(0.006, -0.006, d);
+      col = mix(a, b, m);
+      col *= 1.0 - (1.0 - m) * 0.3 * mid * smoothstep(0.05, 0.9, d);
 
-      float frost = band * band * (0.55 + 0.45 * snoise(vec3(q * 30.0, uTime * 0.5)));
-      col = mix(col, vec3(0.93, 0.96, 1.0), frost * 0.45);
+      float rimOn = smoothstep(0.0, 0.06, e) * (1.0 - smoothstep(0.82, 1.0, e));
+      float swirl = 0.5 + 0.5 * sin(ang * 9.0 - r * 26.0 + uTime * 7.0);
+      float ring = exp(-abs(d) * 70.0) * (0.75 + 0.5 * swirl) + exp(-abs(d) * 16.0) * 0.35;
+      vec3 rimCol = mix(vec3(1.0, 0.78, 0.42), vec3(0.62, 0.48, 1.0), 0.5 + 0.5 * sin(ang * 2.0 + uTime * 1.5));
+      col += rimCol * ring * rimOn * 1.2;
+
+      vec2 cell = floor(vec2(ang / 6.2831 * 90.0 + uTime * 4.0, (r + uTime * 0.25) * 60.0));
+      float spark = step(0.985, hash(cell)) * exp(-max(d, 0.0) * 10.0) * step(0.0, d);
+      col += vec3(1.0, 0.9, 0.7) * spark * rimOn;
     }
 
     // Soft cinematic grade + bloom (Three.js / Blender ref look).

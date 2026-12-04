@@ -48,13 +48,16 @@ function claddingTexture() {
 function nameplateTexture() {
   return canvasTexture(1024, 256, (c, w, h) => {
     c.clearRect(0, 0, w, h);
-    c.font = 'bold 200px "Kohinoor Devanagari", "Devanagari Sangam MN", "Noto Sans Devanagari", "Mangal", sans-serif';
+    const text = '॥ अभ्युदय ॥';
+    const font = (px) => `bold ${px}px "Kohinoor Devanagari", "Devanagari Sangam MN", "Noto Sans Devanagari", "Mangal", sans-serif`;
+    c.font = font(200);
+    c.font = font(Math.min(200, Math.floor((200 * (w - 48)) / c.measureText(text).width)));
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillStyle = '#7a3208';
-    c.fillText('॥ अमृत ॥', w / 2 + 6, h / 2 + 8);
+    c.fillText(text, w / 2 + 6, h / 2 + 8);
     c.fillStyle = '#f0741c';
-    c.fillText('॥ अमृत ॥', w / 2, h / 2);
+    c.fillText(text, w / 2, h / 2);
   });
 }
 
@@ -171,6 +174,8 @@ export function createHouse() {
   const solar = new THREE.MeshStandardMaterial({ color: '#1f2c44', roughness: 0.25, metalness: 0.4 });
   const leafA = new THREE.MeshStandardMaterial({ color: '#3f7a2e', roughness: 0.7, side: THREE.DoubleSide });
   const leafB = new THREE.MeshStandardMaterial({ color: '#5e9a3a', roughness: 0.7, side: THREE.DoubleSide });
+  const wood = new THREE.MeshStandardMaterial({ color: '#6e4c33', roughness: 0.7 });
+  const plastic = new THREE.MeshStandardMaterial({ color: '#1b1c1d', roughness: 0.55 });
   const concrete = masonryMaterial('#b8b2a6', { roughness: 0.95, streaks: 0 });
 
   /* ---------- Main two-storey block ---------- */
@@ -185,25 +190,25 @@ export function createHouse() {
   g.add(box(frame, L - 0.06, R, TOP - 0.55, TOP, -0.5, 0.18));
   g.add(box(frame, R - 0.62, R, 3.0, TOP, -0.5, 0.18));
 
-  function framedWindow(cx, cy, ow, oh) {
+  function framedWindow(cx, cy, ow, oh, z = 0) {
     const t = 0.24;
     const d = 0.34;
     const [x0, x1, y0, y1] = [cx - ow / 2, cx + ow / 2, cy - oh / 2, cy + oh / 2];
-    g.add(box(frame, x0, x0 + t, y0, y1, 0, d));
-    g.add(box(frame, x1 - t, x1, y0, y1, 0, d));
-    g.add(box(frame, x0, x1, y1 - t, y1, 0, d));
-    g.add(box(frame, x0 - 0.04, x1 + 0.04, y0, y0 + t, 0, d + 0.04));
+    g.add(box(frame, x0, x0 + t, y0, y1, z, z + d));
+    g.add(box(frame, x1 - t, x1, y0, y1, z, z + d));
+    g.add(box(frame, x0, x1, y1 - t, y1, z, z + d));
+    g.add(box(frame, x0 - 0.04, x1 + 0.04, y0, y0 + t, z, z + d + 0.04));
     const [ix0, ix1, iy0, iy1] = [x0 + t, x1 - t, y0 + t, y1 - t];
-    g.add(box(glass, ix0, ix1, iy0, iy1, 0, 0.03));
-    g.add(box(grille, ix0, ix1, (iy0 + iy1) / 2 - 0.03, (iy0 + iy1) / 2 + 0.03, 0.03, 0.08));
+    g.add(box(glass, ix0, ix1, iy0, iy1, z, z + 0.03));
+    g.add(box(grille, ix0, ix1, (iy0 + iy1) / 2 - 0.03, (iy0 + iy1) / 2 + 0.03, z + 0.03, z + 0.08));
     const n = Math.round((ix1 - ix0) / 0.11);
     for (let i = 1; i < n; i++) {
       const x = ix0 + ((ix1 - ix0) * i) / n;
-      g.add(box(grille, x - 0.012, x + 0.012, iy0, iy1, 0.1, 0.13));
+      g.add(box(grille, x - 0.012, x + 0.012, iy0, iy1, z + 0.1, z + 0.13));
     }
     for (const f of [0.2, 0.42, 0.62, 0.82]) {
       const y = iy0 + (iy1 - iy0) * f;
-      g.add(box(grille, ix0, ix1, y - 0.014, y + 0.014, 0.12, 0.15));
+      g.add(box(grille, ix0, ix1, y - 0.014, y + 0.014, z + 0.12, z + 0.15));
     }
   }
   framedWindow(-1.2, 5.2, 2.0, 2.15);
@@ -223,39 +228,80 @@ export function createHouse() {
     g.add(box(glass, L - 0.24, L - 0.2, cy - 0.5, cy + 0.5, cz - 0.4, cz + 0.4));
   }
 
-  /* ---------- Porch bay with the terrace above ---------- */
+  /* ---------- Porch bay, with a room and terrace above ---------- */
   const PR = 5.2;
   const SLAB = 3.0;
+  const FLOOR = SLAB + 0.36;
+  const ROOM_FRONT = -1.3;
+  const ROOM_BACK = -7.4;
+  const ROOM_TOP = FLOOR + 3.05;
+  const ROOF = ROOM_TOP + 0.18;
   g.add(box(plaster, R, PR, 0, SLAB, BACK, -3.2));
   g.add(box(white, R, PR - 0.6, 0, SLAB, -3.25, -3.2));
   g.add(box(concrete, R, PR + 1.2, 0, 0.08, -3.2, 3.2));
-  g.add(box(frame, R, PR - 0.5, SLAB, SLAB + 0.36, -3.2, 0.18));
-  g.add(box(frame, PR - 0.62, PR, 0, 5.5, -0.5, 0.18));
   g.add(box(plaster, PR - 0.5, PR, 0, SLAB, -3.2, -0.5));
-  // Parapet with the small Ganesh plaque.
-  g.add(box(plaster, R, PR - 0.62, SLAB + 0.36, SLAB + 1.5, -0.14, 0.04));
+  // The porch roof is the balcony floor; its edge carries the grey band.
+  g.add(box(frame, R, PR - 0.5, SLAB, FLOOR, -3.2, 0.18));
+  g.add(box(plaster, R, PR, SLAB, FLOOR, BACK, -3.2));
+  g.add(box(frame, PR - 0.62, PR, 0, 5.5, -0.5, 0.18));
+  // Balcony parapet with its coping and the small Ganesh plaque.
+  g.add(box(plaster, R, PR - 0.62, FLOOR, FLOOR + 1.0, -0.14, 0.04));
+  g.add(box(white, R, PR - 0.62, FLOOR + 1.0, FLOOR + 1.08, -0.2, 0.1));
   const ganesh = new THREE.Mesh(new THREE.CircleGeometry(0.13, 20), iron);
-  ganesh.position.set(PR - 1.05, SLAB + 1.05, 0.05);
+  ganesh.position.set(PR - 1.05, FLOOR + 0.55, 0.05);
   g.add(ganesh);
-  // Set-back room and stair head on the terrace.
-  g.add(box(white, R + 0.2, PR - 0.7, SLAB + 0.36, 6.4, -6.8, -2.4));
-  g.add(box(white, R + 0.1, PR - 0.6, 6.4, 6.6, -6.9, -2.3));
-  g.add(box(glass, 2.5, 3.5, 4.3, 5.4, -2.4, -2.36));
-  g.add(box(frame, 2.4, 3.6, 4.2, 4.3, -2.42, -2.2));
-  for (const y of [4.95, 5.4]) g.add(box(steel, R + 0.1, PR - 0.7, y - 0.025, y + 0.025, -1.6, -1.55));
-  for (let x = R + 0.15; x < PR - 0.7; x += 0.9) g.add(box(steel, x - 0.025, x + 0.025, SLAB + 1.5, 5.4, -1.6, -1.55));
-  // Solar water-heater frame on the stair head.
-  const panel = box(solar, -1.2, 1.2, -0.04, 0.04, -0.75, 0.75);
-  panel.position.set(3.4, 7.25, -4.6);
-  panel.rotation.x = -0.35;
-  g.add(panel);
-  for (const [x, z] of [
-    [2.3, -5.2],
-    [4.5, -5.2],
-    [2.3, -4.0],
-    [4.5, -4.0],
-  ])
-    g.add(box(steel, x - 0.03, x + 0.03, 6.6, z < -5 ? 7.05 : 7.45, z - 0.03, z + 0.03));
+
+  // Upper room set back behind the balcony: a door out to it and a window, each under a chajja.
+  g.add(box(plaster, R, PR - 0.62, FLOOR, ROOM_TOP, ROOM_BACK, ROOM_FRONT));
+  g.add(box(frame, 1.95, 3.0, FLOOR, FLOOR + 2.3, ROOM_FRONT, ROOM_FRONT + 0.1));
+  g.add(box(wood, 2.07, 2.88, FLOOR, FLOOR + 2.18, ROOM_FRONT, ROOM_FRONT + 0.13));
+  framedWindow(3.78, FLOOR + 1.45, 1.25, 1.35, ROOM_FRONT);
+  g.add(box(white, 1.8, PR - 0.7, FLOOR + 2.4, FLOOR + 2.5, ROOM_FRONT, ROOM_FRONT + 0.6));
+  // Side window towards the neighbour.
+  g.add(box(frame, PR - 0.62, PR - 0.48, FLOOR + 0.8, FLOOR + 2.0, -4.9, -3.7));
+  g.add(box(glass, PR - 0.5, PR - 0.46, FLOOR + 0.95, FLOOR + 1.85, -4.75, -3.85));
+  // Roof slab with a drip edge, and a steel railing along its front.
+  g.add(box(white, R - 0.02, PR - 0.55, ROOM_TOP, ROOF, ROOM_BACK - 0.1, ROOM_FRONT + 0.15));
+  const railZ = ROOM_FRONT + 0.05;
+  for (const y of [ROOF + 0.5, ROOF + 0.95]) g.add(box(steel, R + 0.08, PR - 0.68, y - 0.025, y + 0.025, railZ - 0.025, railZ + 0.025));
+  for (let x = R + 0.1; x <= PR - 0.68; x += (PR - 0.78 - R) / 4) g.add(box(steel, x - 0.025, x + 0.025, ROOF, ROOF + 0.97, railZ - 0.025, railZ + 0.025));
+
+  // Open terrace over the rear rooms, walled by a low parapet.
+  g.add(box(plaster, R, PR, FLOOR, FLOOR + 0.9, BACK, BACK + 0.15));
+  g.add(box(plaster, PR - 0.15, PR, FLOOR, FLOOR + 0.9, BACK, -0.5));
+
+  // Stair head on the roof, with the black water tank on top.
+  const sx0 = R + 0.1;
+  const sx1 = R + 2.0;
+  const sz0 = ROOM_BACK;
+  const sz1 = ROOM_BACK + 2.4;
+  g.add(box(plaster, sx0, sx1, ROOF, ROOF + 2.3, sz0, sz1));
+  g.add(box(white, sx0 - 0.1, sx1 + 0.12, ROOF + 2.3, ROOF + 2.44, sz0 - 0.1, sz1 + 0.15));
+  g.add(box(wood, sx0 + 0.5, sx0 + 1.35, ROOF, ROOF + 2.05, sz1, sz1 + 0.04));
+  const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.56, 1.05, 24), plastic);
+  tank.position.set((sx0 + sx1) / 2, ROOF + 2.44 + 0.525, (sz0 + sz1) / 2);
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.1, 16), plastic);
+  lid.position.set(tank.position.x, ROOF + 3.04, tank.position.z);
+  for (const m of [tank, lid]) {
+    m.castShadow = m.receiveShadow = true;
+    g.add(m);
+  }
+
+  // Solar water heater: a tilted collector and its storage drum on a steel stand.
+  const [cx0, cx1, czLow, czHigh] = [2.7, 4.5, -2.4, -3.5];
+  const collector = box(solar, -(cx1 - cx0) / 2, (cx1 - cx0) / 2, -0.03, 0.03, -0.65, 0.65);
+  collector.position.set((cx0 + cx1) / 2, ROOF + 0.95, (czLow + czHigh) / 2);
+  collector.rotation.x = 0.57;
+  g.add(collector);
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, cx1 - cx0 + 0.2, 20), white);
+  drum.rotation.z = Math.PI / 2;
+  drum.position.set((cx0 + cx1) / 2, ROOF + 1.55, czHigh - 0.2);
+  drum.castShadow = drum.receiveShadow = true;
+  g.add(drum);
+  for (const x of [cx0 + 0.05, cx1 - 0.05]) {
+    g.add(box(steel, x - 0.03, x + 0.03, ROOF, ROOF + 0.6, czLow - 0.03, czLow + 0.03));
+    g.add(box(steel, x - 0.03, x + 0.03, ROOF, ROOF + 1.35, czHigh - 0.2 - 0.03, czHigh - 0.2 + 0.03));
+  }
 
   // Black slatted gate, two leaves with white floral panels at the meeting stiles.
   const GX0 = R + 0.12;

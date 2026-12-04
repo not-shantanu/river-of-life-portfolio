@@ -26,7 +26,8 @@ export function halfWidth(z) {
 // Distance from the channel, with the channel closed off in a rounded pool at the spring.
 function channelDistance(x, z) {
   const d = Math.abs(x - riverX(z));
-  const past = Math.max(z - 2, 0) * 1.6;
+  // The spring sits behind the opening camera, so the river already runs in from off screen.
+  const past = Math.max(z - 58, 0) * 1.6;
   return Math.hypot(d, past);
 }
 
@@ -49,7 +50,7 @@ function rawHeight(x, z) {
   let land = 0.35 + 0.7 * near + roll + hills + micro;
 
   // Soft spring headland — never a cave mouth over the channel.
-  const cliff = smooth(8, 28, z) * smooth(W + 6, W + 30, dd);
+  const cliff = smooth(58, 78, z) * smooth(W + 6, W + 30, dd);
   land += cliff * (10 + fbm2(x * 0.06, 7, 3) * 3);
 
   // Coastline: the land shelves under the sea past the ocean chapter, with a ragged shore.

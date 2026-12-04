@@ -87,7 +87,7 @@ export function puneFort() {
 
 export function hyderabadQuarter() {
   const g = new THREE.Group();
-  // Real-scale model (20 m square, 56 m minarets), sized to match the Gateway.
+  // Real-scale model (20 m square, 48 m minarets), sized to match the Gateway.
   const landmark = createCharminar();
   landmark.scale.setScalar(0.62);
   g.add(landmark);

@@ -5,13 +5,11 @@ import { ScrambleTextPlugin } from 'gsap/ScrambleTextPlugin';
 import { createLabels } from './core/labels.js';
 import { createCompositor } from './core/compositor.js';
 import { createBloomPipe } from './core/bloomPipe.js';
-import { loadOutdoorHDRI } from './core/hdri.js';
 import { createRiverScroll } from './core/riverScroll.js';
 import { createAudio } from './core/audio.js';
 import { CHAPTERS } from './river/story.js';
 import { createHub } from './worlds/hub.js';
-import { createInkTown } from './worlds/inktown.js';
-import { createChamber, CHAMBER_CONF } from './worlds/chamber.js';
+import { createStudy } from './worlds/study.js';
 
 gsap.registerPlugin(ScrambleTextPlugin);
 
@@ -26,19 +24,16 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 // Hot-sharp pixels: push device pixel ratio hard.
-const MAX_DPR = Math.min(window.devicePixelRatio, 2.25);
+// Standard-density screens are supersampled at 2x; alpha-tested foliage has no other anti-aliasing.
+const MAX_DPR = Math.min(Math.max(window.devicePixelRatio, 2), 2.25);
 let dpr = MAX_DPR;
 let width = 1;
 let height = 1;
 
 const labels = createLabels($('#labels'));
 const hub = createHub(renderer, labels);
-const worlds = {
-  childhood: createInkTown(renderer, labels),
-  pune: createChamber(renderer, labels, CHAMBER_CONF.pune),
-  mumbai: createChamber(renderer, labels, CHAMBER_CONF.mumbai),
-  hyderabad: createChamber(renderer, labels, CHAMBER_CONF.hyderabad),
-};
+// Every chapter's ENTER WORLD leads through the portal into the same study.
+const study = createStudy(renderer, labels);
 
 const compositor = createCompositor();
 // The hub has its own atmosphere chain; worlds keep the bloom pipe so their buffers never collide.
@@ -62,7 +57,7 @@ function resize() {
   bloomWorld.setSize(width, height, dpr);
   compositor.uniforms.uRes.value.set(pw, ph);
   hub.resize(width, height);
-  Object.values(worlds).forEach((w) => w.resize(width, height, dpr));
+  study.resize(width, height, dpr);
 }
 window.addEventListener('resize', resize);
 resize();
@@ -96,7 +91,7 @@ $('[data-open-brief]').addEventListener('click', () => {
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (panelsOpen()) closePanels();
-    else if (mode === 'world') leaveWorld();
+    else if (mode === 'world' && !study.back()) leaveWorld();
   }
   if ((e.key === 'e' || e.key === 'E') && mode === 'river' && hub.activeChapter) enterWorld(hub.activeChapter.id);
 });
@@ -110,7 +105,7 @@ const titleWorld = $('[data-title-world]');
 
 function enterWorld(id) {
   const ch = CHAPTERS.find((c) => c.id === id);
-  if (!entered || mode !== 'river' || !ch?.enterable || !worlds[id] || panelsOpen()) return;
+  if (!entered || mode !== 'river' || !ch?.enterable || panelsOpen()) return;
   activeWorldId = id;
   mode = 'world';
   scroll.locked = true;
@@ -125,13 +120,13 @@ function enterWorld(id) {
   $('[data-world-title]').textContent = ch.title;
   $('[data-world-line]').textContent = ch.line;
   scramble(titleWorld);
-  worlds[id].playIntro?.();
+  study.playIntro(ch);
   const fade = { v: 0 };
   const tour = { v: 0 };
   gsap.to(fade, {
     v: 1,
-    duration: 1.35,
-    ease: 'power3.inOut',
+    duration: 2.2,
+    ease: 'power2.inOut',
     onUpdate: () => {
       enterProgress = fade.v;
     },
@@ -151,7 +146,7 @@ function leaveWorld() {
   const fade = { v: enterProgress };
   gsap.to(fade, {
     v: 0,
-    duration: 1.1,
+    duration: 1.6,
     ease: 'power3.inOut',
     onUpdate: () => {
       enterProgress = fade.v;
@@ -172,6 +167,7 @@ function leaveWorld() {
 
 $('[data-enter-btn]').addEventListener('click', () => hub.activeChapter && enterWorld(hub.activeChapter.id));
 leaveBtn.addEventListener('click', leaveWorld);
+$('#gl').addEventListener('click', () => mode === 'world' && enterProgress > 0.85 && !panelsOpen() && study.click());
 
 $$('[data-go]').forEach((b) =>
   b.addEventListener('click', () => {
@@ -269,18 +265,16 @@ function frame(now) {
   u.uTime.value = t;
 
   if (mode === 'world' && activeWorldId) {
-    const w = worlds[activeWorldId];
     const interactive = enterProgress > 0.85 && !panelsOpen();
-    if (activeWorldId === 'childhood') w.update(t, dt, worldLocal, pointer, interactive);
-    else w.update(t, dt, worldLocal);
-    u.tB.value = bloomWorld.render(w.scene, w.camera);
-    u.uToneB.value = w.tone;
+    study.update(t, dt, worldLocal, pointer, interactive);
+    u.tB.value = bloomWorld.render(study.scene, study.camera);
+    u.uToneB.value = study.tone;
   }
 
   compositor.render(renderer);
 
-  const labelWorld = mode === 'world' && enterProgress > 0.5 ? activeWorldId : 'hub';
-  labels.update(mode === 'world' && enterProgress > 0.5 ? worlds[activeWorldId].camera : hub.camera, width, height, labelWorld, entered && !panelsOpen());
+  const inWorld = mode === 'world' && enterProgress > 0.5;
+  labels.update(inWorld ? study.camera : hub.camera, width, height, inWorld ? 'study' : 'hub', entered && !panelsOpen());
   updateChrome(state);
   audio.setEnergy(Math.abs(scroll.vel) + (mode === 'world' ? 0.2 : 0));
   adapt(dt);
@@ -292,18 +286,14 @@ async function boot() {
   const text = $('.load-text');
 
   const steps = [
-    ['Carving the riverbed', () => hub],
-    ['Growing the banks', () => hub],
-    ['Placing Nanded', () => worlds.childhood],
-    ['Raising the cities', () => worlds.pune],
+    ['Carving the riverbed', hub],
+    ['Furnishing the study', study],
   ];
 
-  for (const [label, get] of steps) {
+  for (const [label, w] of steps) {
     text.textContent = label;
-    const w = get();
     if (w === hub) hub.update(0, 0, 0);
-    else if (w.name === 'childhood') w.update(0, 0, 0, pointer, false);
-    else w.update(0, 0, 0);
+    else w.update(0, 0, 0, pointer, false);
     await renderer.compileAsync(w.scene, w.camera);
     if (w === hub) hub.render();
     else bloomWorld.render(w.scene, w.camera);
@@ -311,16 +301,8 @@ async function boot() {
   }
 
   text.textContent = 'Lighting the sky';
-  const [hdri] = await Promise.all([loadOutdoorHDRI(), hub.atmos.ready]);
+  await hub.atmos.ready;
   hub.update(0, 0, 0);
-  if (hdri) {
-    Object.values(worlds).forEach((w) => {
-      if (w.scene) {
-        w.scene.environment = hdri;
-        w.scene.environmentIntensity = 0.55;
-      }
-    });
-  }
 
   text.textContent = 'The river is ready';
   $('.loader').classList.add('ready');
@@ -337,10 +319,14 @@ $$('[data-enter]').forEach((b) =>
       entered = true;
       scroll.locked = false;
       scramble(titleRiver);
+      // Drift down to just before the Nanded house unless the visitor has already started scrolling.
+      gsap.delayedCall(1.4, () => {
+        if (mode === 'river' && scroll.target < 0.01 && !panelsOpen()) scroll.goTo(CHAPTERS[0].t - 0.005, 3.4);
+      });
     });
   }),
 );
 
-if (import.meta.env.DEV) window.__river = { scroll, hub, worlds, enterWorld, leaveWorld };
+if (import.meta.env.DEV) window.__river = { scroll, hub, study, enterWorld, leaveWorld };
 
 boot();
