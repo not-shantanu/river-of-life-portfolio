@@ -18,7 +18,7 @@ function canvas(size) {
 function toTexture(c, repeat = false) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
@@ -84,8 +84,10 @@ const textures = {};
 /** Painted leaf-cluster card for a species, cached. */
 export function leafTexture(kind) {
   if (textures[kind]) return textures[kind];
+  // Drawn in 512 units on a 2x canvas so close-up canopies stay sharp.
   const size = 512;
-  const [c, ctx] = canvas(size);
+  const [c, ctx] = canvas(size * 2);
+  ctx.scale(2, 2);
   const random = rng({ leafy: 3, blossom: 7, gulmohar: 11, palm: 17, banyan: 23, ashoka: 31 }[kind]);
 
   if (kind === 'leafy') {

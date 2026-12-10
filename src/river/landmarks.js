@@ -1,24 +1,9 @@
 import * as THREE from 'three';
 import { CHAPTERS } from './story.js';
 import { riverX, halfWidth, heightAt, LEN } from './land.js';
-import { makeBoat } from '../core/props.js';
 import { cityFor } from './cities.js';
-import { smoothBox, smoothCyl, smoothSphere } from './smooth.js';
+import { smoothCyl, smoothSphere } from './smooth.js';
 import { bakeStatic } from '../core/bake.js';
-
-function pier(side) {
-  const g = new THREE.Group();
-  const wood = new THREE.MeshStandardMaterial({ color: '#6b5340', roughness: 0.92 });
-  const deck = smoothBox(2.0, 0.18, 7.0, wood, { radius: 0.04, segments: 4 });
-  deck.position.set(0, 0.28, 0);
-  g.add(deck);
-  for (const z of [-2.8, -1, 1, 2.8]) {
-    const post = smoothCyl(0.1, 0.14, 1.6, wood, 16);
-    post.position.set(side * 0.7, -0.3, z);
-    g.add(post);
-  }
-  return g;
-}
 
 // How far a city must slide away from the river so nothing above the waterline stands in the channel.
 function intrusion(city, side, margin = 1) {
@@ -35,6 +20,21 @@ function intrusion(city, side, margin = 1) {
     }
   });
   return need;
+}
+
+// Lowest terrain height under every vertex at the base of the city (world y below `below`).
+function groundUnder(city, below) {
+  const v = new THREE.Vector3();
+  let ground = Infinity;
+  city.traverse((o) => {
+    if (!o.isMesh) return;
+    const p = o.geometry.attributes.position;
+    for (let k = 0; k < p.count; k++) {
+      v.fromBufferAttribute(p, k).applyMatrix4(o.matrixWorld);
+      if (v.y < below) ground = Math.min(ground, heightAt(v.x, v.z));
+    }
+  });
+  return ground;
 }
 
 function beacon(color) {
@@ -73,7 +73,7 @@ export function createLandmarks(labels) {
       city.add(buildings);
       root.add(city);
       root.updateMatrixWorld(true);
-      // The buildings step back onto the bank; the pier stays out on the water.
+      // The buildings step back onto the bank.
       const need = intrusion(buildings, side);
       if (need > 0) {
         const gx = x + side * need;
@@ -83,14 +83,15 @@ export function createLandmarks(labels) {
       }
       buildings.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(buildings);
+      // The bank falls away towards the water, so drop the base to the lowest ground under it.
+      const ground = groundUnder(buildings, box.min.y + 0.3);
+      const sink = THREE.MathUtils.clamp(box.min.y - ground + 0.15, 0, 1.5);
+      buildings.position.y -= sink;
+      box.min.y -= sink;
+      box.max.y -= sink;
       const size = box.getSize(new THREE.Vector3());
       const centre = box.getCenter(new THREE.Vector3());
       footprint = [centre.x, centre.z, Math.max(size.x, size.z) * 0.5 + 4];
-      if (ch.id !== 'mumbai') {
-        const dock = pier(side);
-        dock.position.set(0, 0, 16);
-        city.add(dock);
-      }
       root.remove(city);
       root.add(bakeStatic(city));
     }
@@ -100,8 +101,8 @@ export function createLandmarks(labels) {
       '#fff';
     const { group: lamp, glow } = beacon(hue);
     lamp.position.set(0, 0, ch.id === 'ocean' ? 4 : 14);
-    // The beacon stands on the pier; Mumbai has neither, so the Gateway meets the water clean.
-    if (ch.id !== 'mumbai') root.add(lamp);
+    // Only the ocean mouth keeps a beacon; the cities meet the water clean.
+    if (ch.id === 'ocean') root.add(lamp);
 
     group.add(root);
 
@@ -122,20 +123,10 @@ export function createLandmarks(labels) {
     stations.push({ chapter: ch, root, glow, label, anchor, x, y, z: z - 10, side, footprint });
   });
 
-  const boat = makeBoat();
-  boat.scale.setScalar(0.55);
-  group.add(boat);
-
   return {
     group,
     stations,
-    boat,
     update(t, camZ) {
-      const z = camZ - 6;
-      const x = riverX(z);
-      const yaw = Math.atan2(riverX(z - 2) - riverX(z + 2), -4);
-      boat.position.set(x, 0.12 + Math.sin(t * 2.2) * 0.03, z);
-      boat.rotation.set(Math.sin(t * 1.7) * 0.05, yaw, Math.sin(t * 2.4) * 0.06);
       stations.forEach((s) => {
         const near = 1 - Math.min(1, Math.abs(camZ - s.z) / 90);
         s.glow.emissiveIntensity = 0.12 + near * 0.3;

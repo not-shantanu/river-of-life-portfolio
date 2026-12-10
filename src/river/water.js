@@ -112,7 +112,7 @@ export function createWater(shared) {
     uAmbient: shared.uAmbient,
   };
   const river = new THREE.Mesh(
-    ribbon(3, -985, 0.4, 48, (z) => halfWidth(z) * 1.15 + 0.8, () => 0),
+    ribbon(59, -985, 0.4, 48, (z) => halfWidth(z) * 1.15 + 0.8, () => 0),
     new THREE.ShaderMaterial({
       vertexShader: vertex,
       fragmentShader: riverFragment,
