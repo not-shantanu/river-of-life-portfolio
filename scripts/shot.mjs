@@ -16,6 +16,8 @@ page.on('pageerror', (e) => console.log(`[pageerror] ${e.message}`));
 
 await page.goto('http://localhost:5179/', { waitUntil: 'networkidle0', timeout: 120000 });
 await page.waitForSelector('.loader.ready', { timeout: 120000 });
+// Grass, trees and the sea are added after the first view.
+await page.waitForSelector('body[data-complete]', { timeout: 120000 });
 await page.click('[data-enter=quiet]');
 await new Promise((r) => setTimeout(r, 4600));
 await page.evaluate((v) => window.__river.scroll.goTo(v, 0.01), Number(p));

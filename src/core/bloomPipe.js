@@ -27,6 +27,9 @@ export function createBloomPipe(renderer) {
 
   return {
     bloom,
+    get target() {
+      return composer.readBuffer;
+    },
     setSize(w, h, dpr = 1) {
       const pw = Math.max(1, Math.round(w * dpr));
       const ph = Math.max(1, Math.round(h * dpr));
