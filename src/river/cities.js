@@ -3,16 +3,16 @@ import buildGatewayOfIndia from '../vendor/railisland-gateway-of-india.js';
 import { createCharminar } from './charminar.js';
 import { createShaniwarWada } from './shaniwar.js';
 import { createHouse } from './house.js';
-import { smoothBox, smoothCyl } from './smooth.js';
+import { smoothCyl } from './smooth.js';
 
 const mat = (hex, rough = 0.86, metal = 0.02) =>
   new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal, envMapIntensity: 0.3 });
 
-/** Mumbai — the Gateway alone on its promenade. */
+/** Mumbai — the Gateway alone on the bank. */
 export function mumbaiWaterfront() {
   const g = new THREE.Group();
 
-  // Real-scale model (43 m wide); sized to sit between the promenade and the street behind it.
+  // Real-scale model (43 m wide); sized to sit on the bank.
   const gate = buildGatewayOfIndia(THREE);
   gate.scale.setScalar(0.48);
   gate.position.set(0, 0, 2.5);
@@ -20,18 +20,6 @@ export function mumbaiWaterfront() {
     if (o.isMesh) o.castShadow = o.receiveShadow = true;
   });
   g.add(gate);
-
-  const prom = smoothBox(28, 0.35, 12, mat('#8f8a82', 0.95), { radius: 0.04, segments: 4 });
-  prom.position.set(0, 0.1, 12);
-  g.add(prom);
-  for (let i = 0; i < 14; i++) {
-    const post = smoothCyl(0.06, 0.06, 1.0, mat('#4a4844'), 16);
-    post.position.set(-13 + i * 2, 0.7, 17.5);
-    g.add(post);
-  }
-  const rail = smoothBox(28, 0.08, 0.08, mat('#4a4844', 0.5, 0.3), { radius: 0.02, segments: 3 });
-  rail.position.set(0, 1.15, 17.5);
-  g.add(rail);
 
   g.scale.setScalar(1.55);
   return g;
