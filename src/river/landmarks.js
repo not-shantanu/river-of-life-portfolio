@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { CHAPTERS } from './story.js';
 import { riverX, halfWidth, heightAt, LEN } from './land.js';
 import { cityFor } from './cities.js';
-import { smoothCyl, smoothSphere } from './smooth.js';
 import { bakeStatic } from '../core/bake.js';
 
 // How far a city must slide away from the river so nothing above the waterline stands in the channel.
@@ -35,18 +34,6 @@ function groundUnder(city, below) {
     }
   });
   return ground;
-}
-
-function beacon(color) {
-  const g = new THREE.Group();
-  const pole = smoothCyl(0.06, 0.08, 3.4, new THREE.MeshStandardMaterial({ color: '#3a3a38', roughness: 0.7 }), 20);
-  pole.position.y = 1.7;
-  g.add(pole);
-  const glow = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.8, roughness: 0.3 });
-  const lamp = smoothSphere(0.24, glow, { width: 28, height: 20 });
-  lamp.position.y = 3.45;
-  g.add(lamp);
-  return { group: g, glow };
 }
 
 export function createLandmarks(labels) {
@@ -96,14 +83,6 @@ export function createLandmarks(labels) {
       root.add(bakeStatic(city));
     }
 
-    const hue =
-      { childhood: '#ffb46b', pune: '#9ad0c2', mumbai: '#ff8f6b', hyderabad: '#ffd27a', ocean: '#7ec8e3' }[ch.id] ||
-      '#fff';
-    const { group: lamp, glow } = beacon(hue);
-    lamp.position.set(0, 0, ch.id === 'ocean' ? 4 : 14);
-    // Only the ocean mouth keeps a beacon; the cities meet the water clean.
-    if (ch.id === 'ocean') root.add(lamp);
-
     group.add(root);
 
     const lift = ch.id === 'mumbai' || ch.id === 'hyderabad' ? 14 : ch.id === 'ocean' ? 10 : 7;
@@ -120,18 +99,12 @@ export function createLandmarks(labels) {
       </div>`,
     });
 
-    stations.push({ chapter: ch, root, glow, label, anchor, x, y, z: z - 10, side, footprint });
+    stations.push({ chapter: ch, root, label, anchor, x, y, z: z - 10, side, footprint });
   });
 
   return {
     group,
     stations,
-    update(t, camZ) {
-      stations.forEach((s) => {
-        const near = 1 - Math.min(1, Math.abs(camZ - s.z) / 90);
-        s.glow.emissiveIntensity = 0.12 + near * 0.3;
-      });
-    },
     nearest(camZ, radius = 80) {
       let best = null;
       let bestD = radius;

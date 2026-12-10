@@ -1,8 +1,7 @@
 :root {
-  --mono: 'Geist Mono', ui-monospace, monospace;
-  --display: 'Unbounded', system-ui, sans-serif;
-  --block: 'Bricolage Grotesque', system-ui, sans-serif;
-  --hand: 'Shantell Sans', 'Comic Sans MS', cursive;
+  /* Titles use a serif close to Claude's own (theirs is licensed); everything else is Manrope. */
+  --display: 'Source Serif 4', Georgia, serif;
+  --body: 'Manrope', system-ui, sans-serif;
   --ice-bg: #d5d0c6;
   --night: #2c3330;
   --white: #f4f1ea;
@@ -24,6 +23,7 @@ body {
   overflow: hidden;
   background: var(--ice-bg);
   color: var(--white);
+  font-family: var(--body);
   -webkit-font-smoothing: antialiased;
   overscroll-behavior: none;
 }
@@ -46,7 +46,7 @@ button {
 }
 
 .mono {
-  font-family: var(--mono);
+  font-family: var(--body);
   font-size: 11px;
   line-height: 1.5;
   letter-spacing: 0.04em;
@@ -105,9 +105,9 @@ button {
 }
 .logo {
   font-family: var(--display);
-  font-weight: 800;
-  font-size: 22px;
-  letter-spacing: -0.02em;
+  font-weight: 700;
+  font-size: 24px;
+  letter-spacing: -0.01em;
   line-height: 1;
   transition: font-family 0s;
 }
@@ -156,12 +156,18 @@ button {
 .title-river h1,
 .title-world h1 {
   font-family: var(--display);
-  font-weight: 800;
-  font-size: clamp(52px, 8vw, 128px);
-  line-height: 0.88;
-  letter-spacing: -0.045em;
+  font-weight: 600;
+  font-size: clamp(56px, 8.4vw, 136px);
+  line-height: 0.94;
+  letter-spacing: -0.025em;
   margin: 14px 0 22px;
   text-shadow: 0 0 28px rgba(20, 30, 40, 0.35);
+}
+.title-river p {
+  text-shadow: 0 1px 3px rgba(15, 25, 35, 0.85), 0 0 18px rgba(15, 25, 35, 0.7);
+}
+.title-river p.dim {
+  opacity: 1;
 }
 .title .sub {
   max-width: 380px;
@@ -172,10 +178,6 @@ button {
 
 body[data-mode='world'] .ui {
   color: var(--ink);
-}
-body[data-mode='world'] .logo {
-  font-family: var(--block);
-  font-size: 26px;
 }
 .title-world h1 {
   font-size: clamp(40px, 5vw, 76px);
@@ -450,7 +452,7 @@ body.study-focus .title-world {
   background: var(--tab);
   color: var(--paper);
   border: 2px solid var(--ink);
-  font-family: var(--block);
+  font-family: var(--display);
   font-weight: 800;
   font-size: 11px;
   letter-spacing: 0.04em;
@@ -458,14 +460,14 @@ body.study-focus .title-world {
 }
 .label-card p {
   margin: 0 0 4px;
-  font-family: var(--block);
+  font-family: var(--display);
   font-weight: 800;
   font-size: 15px;
   line-height: 1;
   letter-spacing: -0.01em;
 }
 .label-card small {
-  font-family: var(--hand);
+  font-family: var(--body);
   font-size: 13px;
   line-height: 1.25;
   display: block;
@@ -671,5 +673,86 @@ body.study-focus .title-world {
   }
   .meta {
     display: none;
+  }
+}
+
+/* ---------- Corner controls: solid chips so they never sink into the scene ---------- */
+
+.ui .mark,
+.ui .sound,
+.ui [data-open-brief],
+.ui .chapters,
+.ui .leave,
+.ui .hint,
+.brief .close {
+  background: rgba(250, 247, 240, 0.94);
+  color: var(--ink);
+  border-radius: 999px;
+  box-shadow: 0 6px 20px rgba(20, 30, 40, 0.22), 0 0 0 1px rgba(20, 30, 40, 0.08);
+  font-weight: 700;
+}
+.ui .mark {
+  padding: 10px 20px;
+  align-items: center;
+}
+.ui .mark .meta {
+  font-weight: 600;
+}
+.ui .sound,
+.ui [data-open-brief],
+.ui .leave,
+.brief .close {
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 12px;
+}
+.ui .chapters {
+  min-height: 44px;
+  padding: 0 8px;
+  gap: 4px;
+}
+.ui .chapters button {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 700;
+}
+.ui .chapters button.on {
+  background: #96442f;
+  color: #fff;
+}
+.ui .chapters .track {
+  width: 24px;
+  height: 2px;
+  background: rgba(44, 51, 48, 0.22);
+}
+.ui .sound:hover,
+.ui [data-open-brief]:hover,
+.ui .leave:hover,
+.ui .chapters button:not(.on):hover,
+.brief .close:hover {
+  background-color: #fff;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #ffb02e;
+  outline-offset: 2px;
+}
+.ui .hint {
+  padding: 6px 14px;
+  opacity: 1;
+}
+@media (max-width: 760px) {
+  .ui-bottom {
+    gap: 10px;
+  }
+  .ui .chapters .track {
+    width: 10px;
+  }
+  /* Keep the chapter card clear of the stacked sound and chapter controls. */
+  .enter-cta {
+    bottom: calc(var(--pad) + 116px);
   }
 }

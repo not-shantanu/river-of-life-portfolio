@@ -7,8 +7,9 @@ import { CHAPTERS } from '../river/story.js';
 // the window is in the left wall (x = -3) and the camera looks towards -z.
 
 const DESK_TOP = 0.76;
-const SANS = '"Helvetica Neue", Helvetica, Arial, sans-serif';
-const MONO = 'Menlo, "SF Mono", Consolas, monospace';
+const SANS = 'Manrope, system-ui, sans-serif';
+const SERIF = '"Source Serif 4", Georgia, serif';
+const MONO = SANS;
 
 function canvasTexture(renderer, w, h, draw, { repeat = null, srgb = true } = {}) {
   const canvas = document.createElement('canvas');
@@ -125,7 +126,7 @@ function screenTexture(renderer) {
       c.fill();
     });
     c.fillStyle = '#f4f1ea';
-    c.font = `800 64px ${SANS}`;
+    c.font = `600 64px ${SERIF}`;
     c.fillText('SHANTANU', 60, 140);
     c.font = `400 22px ${MONO}`;
     c.fillStyle = 'rgba(244,241,234,0.7)';
@@ -195,7 +196,7 @@ function resumeTexture(renderer) {
     c.fillStyle = '#fbfaf6';
     c.fillRect(0, 0, w, h);
     c.fillStyle = '#22262a';
-    c.font = `800 40px ${SANS}`;
+    c.font = `600 40px ${SERIF}`;
     c.fillText('SHANTANU', 50, 90);
     c.fillText('KHORASKAR', 50, 136);
     c.font = `400 17px ${MONO}`;
@@ -273,7 +274,7 @@ function cardTexture(renderer, ch, color) {
     c.fillStyle = '#22262a';
     c.font = `400 22px ${MONO}`;
     c.fillText(`CHAPTER ${ch.numeral}`, 22, 196);
-    c.font = `800 46px ${SANS}`;
+    c.font = `600 42px ${SERIF}`;
     c.fillText(ch.title.toUpperCase(), 22, 250);
     c.fillStyle = 'rgba(34,38,42,0.35)';
     for (let l = 0; l < 4; l++) c.fillRect(22, 290 + l * 22, 180 + ((l * 53) % 90), 7);
@@ -505,31 +506,6 @@ export function createStudy(renderer, labels) {
   }, 0);
   hotspot('books', 'BOOKS', books, { pos: [-0.52, 1.12, -1.7], look: [-0.56, 0.8, -2.03] });
 
-  // Desk lamp: weighted base, two-part arm, cone shade with a warm spot.
-  const lamp = new THREE.Group();
-  lamp.position.set(-0.6, DESK_TOP, -2.3);
-  at(new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.022, 40), blackMetal), 0, 0.011, 0, lamp);
-  const joint = new THREE.Vector3(0.04, 0.38, 0.03);
-  const head = new THREE.Vector3(0.22, 0.47, 0.16);
-  rod(new THREE.Vector3(0, 0.02, 0), joint, 0.007, blackMetal, lamp);
-  rod(joint, head, 0.007, blackMetal, lamp);
-  at(new THREE.Mesh(new THREE.SphereGeometry(0.013, 16, 12), brass), joint.x, joint.y, joint.z, lamp);
-  const aimLocal = new THREE.Vector3(0.45, 0, 0.3);
-  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.11, 40, 1, true), new THREE.MeshStandardMaterial({ color: '#1d1d1f', roughness: 0.4, metalness: 0.5, side: THREE.DoubleSide }));
-  shade.position.copy(head);
-  shade.quaternion.setFromUnitVectors(up, new THREE.Vector3().subVectors(head, aimLocal).normalize());
-  lamp.add(shade);
-  const bulbMat = new THREE.MeshStandardMaterial({ color: '#fff2d6', emissive: '#ffd39a', emissiveIntensity: 6 });
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.022, 20, 14), bulbMat);
-  bulb.position.copy(head).lerp(aimLocal, 0.08);
-  bulb.userData.noShadow = true;
-  lamp.add(bulb);
-  const lampLight = new THREE.SpotLight('#ffc98a', 2.2, 3, 0.8, 0.65, 2);
-  lampLight.position.copy(bulb.position);
-  lampLight.target.position.copy(aimLocal);
-  lamp.add(lampLight, lampLight.target);
-  hotspot('lamp', 'LAMP', lamp, null);
-
   // Mug of coffee and a pencil cup.
   const mug = new THREE.Group();
   mug.position.set(0.64, DESK_TOP, -2.26);
@@ -615,7 +591,7 @@ export function createStudy(renderer, labels) {
     plant.add(blade);
   }
 
-  /* ---------- Light: sun through the window, warm lamp, soft room fill ---------- */
+  /* ---------- Light: sun through the window, soft room fill ---------- */
   scene.add(new THREE.HemisphereLight('#fff1dc', '#8a6f55', 0.45));
   const sun = new THREE.DirectionalLight('#ffd6a0', 5.5);
   sun.position.set(-7.5, 3.4, 0.4);
@@ -626,15 +602,9 @@ export function createStudy(renderer, labels) {
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.0003;
   sun.shadow.normalBias = 0.02;
-  lampLight.castShadow = true;
-  lampLight.shadow.mapSize.set(1024, 1024);
-  lampLight.shadow.bias = -0.0004;
-  lampLight.shadow.camera.near = 0.02;
-  // Nothing in the room moves, so both shadow maps are drawn once and reused.
-  for (const l of [sun, lampLight]) {
-    l.shadow.autoUpdate = false;
-    l.shadow.needsUpdate = true;
-  }
+  // Nothing in the room moves, so the shadow map is drawn once and reused.
+  sun.shadow.autoUpdate = false;
+  sun.shadow.needsUpdate = true;
   scene.traverse((o) => {
     if (!o.isMesh || o.userData.noShadow) return;
     o.castShadow = true;
@@ -664,7 +634,6 @@ export function createStudy(renderer, labels) {
   let rate = 3;
   let focused = null;
   let hovered = null;
-  let lampOn = true;
   const raycaster = new THREE.Raycaster();
   const roots = hotspots.map((h) => h.object);
 
@@ -674,12 +643,6 @@ export function createStudy(renderer, labels) {
       if (h) return h;
     }
     return null;
-  }
-
-  function setLamp(on) {
-    lampOn = on;
-    lampLight.visible = on;
-    bulbMat.emissiveIntensity = on ? 6 : 0;
   }
 
   function reset() {
@@ -710,10 +673,9 @@ export function createStudy(renderer, labels) {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     },
-    /** Click on the canvas: toggles the lamp, focuses an object, or steps back to the desk. */
+    /** Click on the canvas: focuses an object, or steps back to the desk. */
     click() {
-      if (hovered?.id === 'lamp') setLamp(!lampOn);
-      else if (hovered && hovered !== focused && hovered.focus) {
+      if (hovered && hovered !== focused && hovered.focus) {
         focused = hovered;
         rate = 2.4;
       } else if (focused) {

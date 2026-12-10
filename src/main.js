@@ -9,6 +9,7 @@ import { createRiverScroll } from './core/riverScroll.js';
 import { createAudio } from './core/audio.js';
 import { CHAPTERS } from './river/story.js';
 import { createHub } from './worlds/hub.js';
+import { SHADOWS } from './core/flags.js';
 import { createStudy } from './worlds/study.js';
 
 gsap.registerPlugin(ScrambleTextPlugin);
@@ -20,7 +21,7 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: true, po
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = SHADOWS;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 // Hot-sharp pixels: push device pixel ratio hard.
@@ -31,9 +32,13 @@ let width = 1;
 let height = 1;
 
 const labels = createLabels($('#labels'));
+// Let the loading screen paint before the heavy world building starts.
+await new Promise((r) => setTimeout(r, 60));
 const hub = createHub(renderer, labels);
 // Every chapter's ENTER WORLD leads through the portal into the same study.
-const study = createStudy(renderer, labels);
+// Built on first use.
+let study = null;
+let studyLoading = null;
 
 const compositor = createCompositor();
 // The hub has its own atmosphere chain; worlds keep the bloom pipe so their buffers never collide.
@@ -57,7 +62,7 @@ function resize() {
   bloomWorld.setSize(width, height, dpr);
   compositor.uniforms.uRes.value.set(pw, ph);
   hub.resize(width, height);
-  study.resize(width, height, dpr);
+  study?.resize(width, height, dpr);
 }
 window.addEventListener('resize', resize);
 resize();
@@ -103,9 +108,29 @@ const leaveBtn = $('[data-leave-world]');
 const titleRiver = $('[data-title-river]');
 const titleWorld = $('[data-title-world]');
 
-function enterWorld(id) {
+async function buildStudy() {
+  const built = createStudy(renderer, labels);
+  built.resize(width, height, dpr);
+  built.update(0, 0, 0, pointer, false);
+  renderer.setRenderTarget(bloomWorld.target);
+  const compiled = renderer.compileAsync(built.scene, built.camera);
+  renderer.setRenderTarget(null);
+  await compiled;
+  study = built;
+}
+
+async function enterWorld(id) {
   const ch = CHAPTERS.find((c) => c.id === id);
-  if (!entered || mode !== 'river' || !ch?.enterable || panelsOpen()) return;
+  const ready = () => entered && mode === 'river' && ch?.enterable && !panelsOpen();
+  if (!ready()) return;
+  if (!study) {
+    if (studyLoading) return;
+    $('[data-enter-btn]').textContent = 'OPENING…';
+    studyLoading = buildStudy();
+    await studyLoading;
+    studyLoading = null;
+    if (!ready()) return;
+  }
   activeWorldId = id;
   mode = 'world';
   scroll.locked = true;
@@ -197,14 +222,14 @@ function updateChrome(state) {
       const btn = $('[data-enter-btn]');
       if (ch.enterable) {
         btn.hidden = false;
-        btn.textContent = 'ENTER WORLD';
+        btn.textContent = studyLoading ? 'OPENING…' : 'ENTER WORLD';
       } else {
         btn.hidden = true;
       }
     }
     const t = scroll.p;
     titleRiver.style.opacity = entered && t < 0.05 ? 1 - THREE.MathUtils.smoothstep(t, 0.02, 0.05) : 0;
-    hint.style.opacity = entered && t < 0.04 ? 0.7 : 0;
+    hint.style.opacity = entered && t < 0.04 ? 1 : 0;
     chapterBtns.forEach((b) => {
       const c = CHAPTERS.find((x) => x.id === b.dataset.go);
       b.classList.toggle('on', !!c && Math.abs(t - c.t) < 0.05);
@@ -284,29 +309,22 @@ function frame(now) {
 
 async function boot() {
   const text = $('.load-text');
-
-  const steps = [
-    ['Carving the riverbed', hub],
-    ['Furnishing the study', study],
-  ];
-
-  for (const [label, w] of steps) {
-    text.textContent = label;
-    if (w === hub) hub.update(0, 0, 0);
-    else w.update(0, 0, 0, pointer, false);
-    await renderer.compileAsync(w.scene, w.camera);
-    if (w === hub) hub.render();
-    else bloomWorld.render(w.scene, w.camera);
-    await new Promise((r) => setTimeout(r, 20));
-  }
-
+  // Lighting first: materials built before the sky exists would all be built again.
   text.textContent = 'Lighting the sky';
   await hub.atmos.ready;
   hub.update(0, 0, 0);
 
+  text.textContent = 'Carving the riverbed';
+  await hub.compile();
+  hub.render();
+
   text.textContent = 'The river is ready';
   $('.loader').classList.add('ready');
   requestAnimationFrame(frame);
+
+  // Grass, trees and the sea arrive after the first view, one at a time.
+  await hub.addDetails(() => new Promise((r) => setTimeout(r, 120)));
+  document.body.dataset.complete = '';
 }
 
 $$('[data-enter]').forEach((b) =>
@@ -327,6 +345,6 @@ $$('[data-enter]').forEach((b) =>
   }),
 );
 
-if (import.meta.env.DEV) window.__river = { scroll, hub, study, enterWorld, leaveWorld };
+if (import.meta.env.DEV) window.__river = { scroll, hub, enterWorld, leaveWorld };
 
 boot();

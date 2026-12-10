@@ -1,17 +1,17 @@
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { CSM } from 'three/addons/csm/CSM.js';
-import { SkyLightProbe } from '@takram/three-atmosphere';
 import { createAtmospherePipe } from '../core/atmosphere.js';
+import { SKY } from '../core/skyBaked.js';
 import {
   LEN,
   heightTexture,
   heightBounds,
   paletteTexture,
-  moodAt,
   riverX,
   heightAt,
 } from '../river/land.js';
+import { SHADOWS } from '../core/flags.js';
 import { CHAPTERS } from '../river/story.js';
 import { createTerrain } from '../river/terrain.js';
 import { createWater } from '../river/water.js';
@@ -51,11 +51,10 @@ export function createHub(renderer, labels) {
 
   const atmos = createAtmospherePipe(renderer, scene, camera);
   shared.uSkyCube = { value: atmos.skyCube };
-  const skyProbe = new SkyLightProbe();
-  skyProbe.worldToECEFMatrix.copy(atmos.aerial.worldToECEFMatrix);
-  atmos.ready.then(() => (skyProbe.irradianceTexture = atmos.aerial.irradianceTexture));
-
-  const csm = new CSM({
+  // Cascaded shadows when enabled, otherwise one plain sun.
+  const sun = SHADOWS ? null : new THREE.DirectionalLight();
+  if (sun) scene.add(sun, sun.target);
+  const csm = !SHADOWS ? null : new CSM({
     camera,
     parent: scene,
     cascades: 3,
@@ -68,8 +67,8 @@ export function createHub(renderer, labels) {
     lightFar: 2400,
     lightMargin: 160,
   });
-  csm.fade = true;
-  for (const l of csm.lights) {
+  if (csm) csm.fade = true;
+  for (const l of csm ? csm.lights : []) {
     l.shadow.bias = -0.0002;
     l.shadow.normalBias = 0.05;
     l.shadow.camera.layers.enable(SHADOW_PROXY_LAYER);
@@ -78,34 +77,37 @@ export function createHub(renderer, labels) {
   scene.add(createTerrain(shared));
   const water = createWater(shared);
   scene.add(water.group);
-  // Dense field like the Three.js/Blender ref — thick blades near camera.
-  const grass = createGrass(shared, { count: 260000, size: 82 });
-  scene.add(grass);
-
   const landmarks = createLandmarks(labels);
   scene.add(landmarks.group);
 
   // Trees and stones keep clear of every city and of the bank in front of it.
   const avoid = landmarks.stations.flatMap((s) => [...(s.footprint ? [s.footprint] : []), [s.x, s.z + 12, 10]]);
-  scene.add(createFlora(shared, { avoid }));
-
-  const ocean = createOcean(shared);
-  scene.add(ocean.group);
-
-  const motes = createMotes(shared, 1600, new THREE.Vector3(56, 18, 56));
-  scene.add(motes);
-  const birds = createBirds(shared, 56);
-  scene.add(birds);
+  let grass = null;
+  let motes = null;
+  let birds = null;
+  // Built after the first view is up, in this order.
+  const details = [
+    // Dense field like the Three.js/Blender ref — thick blades near camera.
+    () => (grass = createGrass(shared, { count: 260000, size: 82 })),
+    () => createFlora(shared, { avoid }),
+    () => createOcean(shared).group,
+    () => (motes = createMotes(shared, 1600, new THREE.Vector3(56, 18, 56))),
+    () => (birds = createBirds(shared, 56)),
+  ];
 
   // Cascaded shadows patch every lit material; keep each material's own shader hook and cache key.
+  const patched = new WeakSet();
+  function prepare(root) {
   const lit = new Set();
-  scene.traverse((o) => {
+  root.traverse((o) => {
     const m = o.material;
-    if (m && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) lit.add(m);
+    if (m && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) && !patched.has(m)) lit.add(m);
   });
   lit.forEach((m) => {
+    patched.add(m);
     // The sky-rendered environment is the only ambient light here, so it must be taken at full strength.
     m.envMapIntensity = 1;
+    if (!csm) return;
     const own = m.onBeforeCompile;
     const key = m.customProgramCacheKey();
     csm.setupMaterial(m);
@@ -116,13 +118,17 @@ export function createHub(renderer, labels) {
     };
     m.customProgramCacheKey = () => `${key}|csm`;
   });
+  }
+  prepare(scene);
 
-  const mood = {};
-  const sunColor = new THREE.Color();
-  const up = new THREE.Vector3(0, 1, 0);
-  const skyIrr = new THREE.Vector3();
-  const horizonTint = new THREE.Color();
-  const luma = (c) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
+  // Compile for the HDR buffer the scene is really drawn into, so nothing is built twice.
+  function compile(object) {
+    renderer.setRenderTarget(atmos.target);
+    const done = renderer.compileAsync(object, camera, scene);
+    renderer.setRenderTarget(null);
+    return done;
+  }
+
   const look = new THREE.Vector3();
   const camPos = new THREE.Vector3();
   let progress = 0;
@@ -142,35 +148,19 @@ export function createHub(renderer, labels) {
     },
   );
 
-  // Chapter moods now steer the time of day and weather; colour comes from the physical sky.
-  function applyMood(t) {
-    moodAt(t, mood);
-    const sunDir = shared.uSunDir.value.fromArray(mood.sunDir).normalize();
-    atmos.setSun(sunDir);
-    atmos.sunColor(sunColor);
-    sunColor.lerp(horizonTint.copy(mood.sun).multiplyScalar(luma(sunColor) / Math.max(luma(mood.sun), 1e-3)), 0.25);
-    shared.uSunColor.value.copy(sunColor);
-    csm.lightDirection.copy(sunDir).negate();
-    for (const l of csm.lights) l.color.copy(sunColor);
+  // One steady sky for the whole river (between Mumbai and Hyderabad), so its light is set once.
+  shared.uSunDir.value.fromArray(SKY.sunDir);
+  shared.uSunColor.value.fromArray(SKY.sunColor);
+  shared.uSkyTop.value.fromArray(SKY.skyTop);
+  shared.uHorizon.value.fromArray(SKY.horizon);
+  shared.uAmbient.value.fromArray(SKY.ambient);
+  shared.uFog.value.fromArray(SKY.air);
+  scene.fog.color.copy(shared.uFog.value);
+  csm?.lightDirection.copy(shared.uSunDir.value).negate();
+  for (const l of csm ? csm.lights : [sun]) l.color.copy(shared.uSunColor.value);
+  sun?.position.copy(shared.uSunDir.value).multiplyScalar(100);
 
-    skyProbe.sunDirection.copy(atmos.aerial.sunDirection);
-    skyProbe.position.copy(camera.position);
-    skyProbe.updateMatrixWorld();
-    skyProbe.update();
-    skyProbe.sh.getIrradianceAt(up, skyIrr);
-    const sky = shared.uSkyTop.value.setRGB(skyIrr.x, skyIrr.y, skyIrr.z).multiplyScalar(1 / Math.PI);
-    shared.uHorizon.value.copy(mood.horizon).multiplyScalar((luma(sky) * 1.7) / Math.max(luma(mood.horizon), 1e-3));
-    shared.uAmbient.value
-      .copy(sunColor)
-      .multiplyScalar(Math.max(sunDir.y, 0))
-      .add(horizonTint.setRGB(skyIrr.x, skyIrr.y, skyIrr.z))
-      .multiplyScalar(1 / Math.PI);
-
-    // Overcast monsoon in Pune, broken cumulus elsewhere.
-    atmos.clouds.coverage = THREE.MathUtils.clamp(0.3 + (2.6 - mood.sunI) * 0.32, 0.22, 0.62);
-
-    const air = shared.uFog.value.copy(mood.fog).multiplyScalar((luma(shared.uHorizon.value) * 1.1) / Math.max(luma(mood.fog), 1e-3));
-    scene.fog.color.copy(air);
+  function haze(t) {
     const oceanAir = THREE.MathUtils.smoothstep(0.86, 1.0, t);
     scene.fog.density = (0.0011 + 0.0005 * Math.sin(t * Math.PI)) * (1.0 - oceanAir * 0.6);
   }
@@ -210,6 +200,16 @@ export function createHub(renderer, labels) {
     shared,
     chapters: CHAPTERS,
     landmarks,
+    compile: () => Promise.all([compile(scene), atmos.compilePasses()]),
+    async addDetails(pause) {
+      for (const build of details) {
+        await pause();
+        const object = build();
+        prepare(object);
+        await compile(object);
+        scene.add(object);
+      }
+    },
     get progress() {
       return progress;
     },
@@ -223,13 +223,13 @@ export function createHub(renderer, labels) {
     resize(w, h) {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      csm.updateFrustums();
+      csm?.updateFrustums();
       atmos.setSize(w, h);
     },
     update(t, dt, riverT) {
       progress = riverT;
       shared.uTime.value = t;
-      applyMood(riverT);
+      haze(riverT);
 
       const camZ = cameraFor(riverT, camPos, look);
       // Slow ease along the river path only (no bank turn).
@@ -238,13 +238,12 @@ export function createHub(renderer, labels) {
       lookNow.lerp(look, 1 - Math.exp(-dt * 1.8));
       camera.lookAt(lookNow);
       camera.updateMatrixWorld();
-      csm.update();
-      atmos.update();
+      csm?.update();
+      atmos.update(t);
 
-      grass.update(camera.position.x, camera.position.z);
-      landmarks.update(t, camZ);
-      motes.update(camera.position, renderer.getPixelRatio());
-      birds.update(camera.position, renderer.getPixelRatio());
+      grass?.update(camera.position.x, camera.position.z);
+      motes?.update(camera.position, renderer.getPixelRatio());
+      birds?.update(camera.position, renderer.getPixelRatio());
 
       const near = landmarks.nearest(camZ, 60);
       activeChapter = near && Math.abs(camZ - near.z) < 48 ? near.chapter : null;
