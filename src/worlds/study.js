@@ -440,7 +440,7 @@ export function createStudy(renderer, labels) {
   lid.rotation.x = -0.3;
   laptop.add(lid);
   at(rbox(0.34, 0.225, 0.007, alu, 0.003), 0, 0.1125, -0.0035, lid);
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.318, 0.198), new THREE.MeshBasicMaterial({ map: screenTexture(renderer), color: new THREE.Color(1.05, 1.05, 1.05) }));
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.318, 0.198), new THREE.MeshBasicMaterial({ map: screenTexture(renderer), color: new THREE.Color(0.86, 0.86, 0.86) }));
   screen.position.set(0, 0.114, 0.0005);
   screen.userData.noShadow = true;
   lid.add(screen);
@@ -654,7 +654,7 @@ export function createStudy(renderer, labels) {
   }
 
   /* ---------- Camera ---------- */
-  const OVERVIEW = { pos: new THREE.Vector3(-0.05, 1.52, 0.35), look: new THREE.Vector3(-0.42, 1.02, -2.2), fov: 42 };
+  const OVERVIEW = /* framed for the corner of the desk */ { pos: new THREE.Vector3(-0.05, 1.52, 0.35), look: new THREE.Vector3(-0.42, 1.02, -2.2), fov: 42 };
   const START = { pos: new THREE.Vector3(0.7, 1.75, 2.6), look: new THREE.Vector3(0, 1.15, -2.2), fov: 72 };
   const goalPos = new THREE.Vector3();
   const goalLook = new THREE.Vector3();
@@ -708,6 +708,9 @@ export function createStudy(renderer, labels) {
     },
     resize(w, h) {
       camera.aspect = w / h;
+      // Make room for the chapter sheet: beside the desk on wide screens, below it on tall ones.
+      if (w / h > 1) camera.setViewOffset(w, h, w * 0.17, 0, w, h);
+      else camera.setViewOffset(w, h, 0, h * 0.24, w, h);
       camera.updateProjectionMatrix();
     },
     /** Click on the canvas: toggles the lamp, focuses an object, or steps back to the desk. */

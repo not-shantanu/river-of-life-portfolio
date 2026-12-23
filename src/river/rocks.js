@@ -54,90 +54,50 @@ export function rockGeometry(seed, detail = 3) {
   return out;
 }
 
-// Surface detail in object space so it sticks to each boulder however it is scaled or turned.
-const rockDetailGLSL = /* glsl */ `
-varying float vUp;
-varying float vY;
-varying vec3 vRock;
-varying float vBase;
-uniform vec3 uMoss;
-uniform float uMossAmount;
-float rockHash(vec3 p) {
-  p = fract(p * 0.3183099 + 0.1);
-  p *= 17.0;
-  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-}
-float rockNoise(vec3 x) {
-  vec3 i = floor(x);
-  vec3 f = fract(x);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(rockHash(i), rockHash(i + vec3(1, 0, 0)), f.x), mix(rockHash(i + vec3(0, 1, 0)), rockHash(i + vec3(1, 1, 0)), f.x), f.y),
-             mix(mix(rockHash(i + vec3(0, 0, 1)), rockHash(i + vec3(1, 0, 1)), f.x), mix(rockHash(i + vec3(0, 1, 1)), rockHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}
-float rockFbm(vec3 p) {
-  float a = 0.5, s = 0.0;
-  for (int i = 0; i < 4; i++) { s += a * rockNoise(p); p = p * 2.07 + 13.1; a *= 0.5; }
-  return s;
-}
-// Bump from a procedural height using screen-space derivatives, as three's bump map does.
-vec3 rockBump(vec3 surfPos, vec3 n, float h) {
-  vec3 sx = dFdx(surfPos);
-  vec3 sy = dFdy(surfPos);
-  vec3 r1 = cross(sy, n);
-  vec3 r2 = cross(n, sx);
-  float det = dot(sx, r1);
-  vec3 grad = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-  return normalize(abs(det) * n - grad);
-}
-`;
-
-/** Rock surface: pitted grain, crevices, lichen, and moss settling on upward faces above the waterline. */
-export function rockMaterial({ color = '#ffffff', moss = 0.55 } = {}) {
-  const material = new THREE.MeshStandardMaterial({ color, vertexColors: true, roughness: 0.9, metalness: 0.02 });
+/** Scanned basalt projected from three sides, with lichen, moss on top and a wet foot at the water. */
+export function rockMaterial(tex, { color = '#ffffff', moss = 0.55 } = {}) {
+  const material = new THREE.MeshStandardMaterial({ color, vertexColors: true, roughness: 0.92, metalness: 0 });
   material.onBeforeCompile = (s) => {
-    s.uniforms.uMoss = { value: new THREE.Color('#6f8a3c') };
-    s.uniforms.uMossAmount = { value: moss };
+    Object.assign(s.uniforms, { tRock: { value: tex.rock }, tRockN: { value: tex.rockN }, uMossAmount: { value: moss } });
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vUp;\nvarying float vY;\nvarying vec3 vRock;\nvarying float vBase;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRW;\nvarying vec3 vRN;\nvarying float vBase;')
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         #ifdef USE_INSTANCING
           mat4 rockWorld = modelMatrix * instanceMatrix;
-          vRock = position * 2.2 + instanceMatrix[3].xyz * 0.37;
         #else
           mat4 rockWorld = modelMatrix;
-          vRock = position * 2.2;
         #endif
-        vUp = normalize(mat3(rockWorld) * normal).y;
-        vY = (rockWorld * vec4(position, 1.0)).y;
+        vRW = (rockWorld * vec4(position, 1.0)).xyz;
+        vRN = mat3(rockWorld) * normal;
         vBase = position.y;`,
       );
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${rockDetailGLSL}`)
+      .replace('#include <common>', '#include <common>\nuniform sampler2D tRock, tRockN;\nuniform float uMossAmount;\nvarying vec3 vRW;\nvarying vec3 vRN;\nvarying float vBase;')
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        float grain = rockFbm(vRock * 3.0);
-        float blotch = rockFbm(vRock * 0.7 + 5.0);
-        float strata = 0.5 + 0.5 * sin(vRock.y * 7.0 + blotch * 6.0);
-        diffuseColor.rgb *= (0.5 + grain * 0.85) * (0.82 + strata * 0.25);
-        // Pale crusty lichen on the exposed upper faces, darker weathering streaks below.
-        float lichen = smoothstep(0.58, 0.66, blotch) * smoothstep(0.1, 0.6, vUp);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.6, 0.48), lichen * 0.55);
-        diffuseColor.rgb = mix(diffuseColor.rgb, uMoss * 0.8, smoothstep(0.55, 0.85, vUp) * uMossAmount * step(0.25, vY) * smoothstep(0.35, 0.6, blotch));
-        // Damp, earthy darkening where the stone meets the ground.
-        diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(-0.45, 0.1, vBase));
-        // Wet and dark at the waterline.
-        diffuseColor.rgb *= mix(0.6, 1.0, smoothstep(-0.1, 0.35, vY));`,
+        vec3 rN = normalize(vRN + vec3(0.0, 1e-4, 0.0));
+        vec3 w3 = pow(abs(rN), vec3(3.0)); w3 /= w3.x + w3.y + w3.z;
+        vec3 q = vRW * 0.33;
+        vec3 scan = texture2D(tRock, q.zy).rgb * w3.x + texture2D(tRock, q.xz).rgb * w3.y + texture2D(tRock, q.xy).rgb * w3.z;
+        vec3 sx = texture2D(tRockN, q.zy).rgb, sy = texture2D(tRockN, q.xz).rgb, sz = texture2D(tRockN, q.xy).rgb;
+        float relief = sx.b * w3.x + sy.b * w3.y + sz.b * w3.z;
+        diffuseColor.rgb *= scan / 0.26 * mix(0.6, 1.15, relief);
+        float crust = smoothstep(0.55, 0.75, relief) * smoothstep(0.1, 0.7, rN.y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.33, 0.24), crust * 0.35);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.1, 0.03) * (0.6 + relief), smoothstep(0.45, 0.9, rN.y - relief * 0.3) * uMossAmount * smoothstep(0.25, 0.5, vRW.y));
+        diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(-0.45, 0.1, vBase));
+        float damp = 1.0 - smoothstep(0.02, 0.3, vRW.y);
+        diffuseColor.rgb *= 1.0 - damp * 0.55;`,
       )
       .replace(
         '#include <normal_fragment_maps>',
-        `#include <normal_fragment_maps>
-        float pits = rockFbm(vRock * 9.0);
-        normal = rockBump(-vViewPosition, normal, (grain * 0.6 + pits * 0.4) * 0.12);`,
+        `vec3 bump = vec3(0.0, sx.g * 2.0 - 1.0, sx.r * 2.0 - 1.0) * w3.x + vec3(sy.r * 2.0 - 1.0, 0.0, sy.g * 2.0 - 1.0) * w3.y + vec3(sz.r * 2.0 - 1.0, sz.g * 2.0 - 1.0, 0.0) * w3.z;
+        normal = normalize(normal + (viewMatrix * vec4(bump * 1.1, 0.0)).xyz);`,
       )
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * (0.85 + grain * 0.3), 0.0, 1.0);');
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.35, damp);');
   };
   material.customProgramCacheKey = () => 'rock';
   return material;

@@ -1,332 +1,332 @@
+import '@fontsource/tiro-devanagari-marathi/latin-400.css';
+import '@fontsource/hind/latin-400.css';
+import '@fontsource/hind/latin-500.css';
+import '@fontsource/hind/latin-600.css';
 import './style.css';
 import * as THREE from 'three';
+import './core/safe.js';
 import gsap from 'gsap';
-import { ScrambleTextPlugin } from 'gsap/ScrambleTextPlugin';
 import { createLabels } from './core/labels.js';
 import { createCompositor } from './core/compositor.js';
-import { createBloomPipe } from './core/bloomPipe.js';
 import { createRiverScroll } from './core/riverScroll.js';
 import { createAudio } from './core/audio.js';
+import { detectQuality } from './core/quality.js';
 import { CHAPTERS } from './river/story.js';
 import { createHub } from './worlds/hub.js';
-import { createStudy } from './worlds/study.js';
-
-gsap.registerPlugin(ScrambleTextPlugin);
+import { drawRiver, stopFor, fillAbout, sheetFor, fillProducts } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const body = document.body;
 
-const renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: true, powerPreference: 'high-performance' });
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+fillAbout($('[data-about-body]'));
+fillProducts($('[data-products]'));
+const river = drawRiver();
+if (matchMedia('(pointer: coarse)').matches) $('[data-how]').textContent = 'Swipe';
 
-// Hot-sharp pixels: push device pixel ratio hard.
-// Standard-density screens are supersampled at 2x; alpha-tested foliage has no other anti-aliasing.
-const MAX_DPR = Math.min(Math.max(window.devicePixelRatio, 2), 2.25);
-let dpr = MAX_DPR;
-let width = 1;
-let height = 1;
+/* ---------- Renderer ---------- */
 
-const labels = createLabels($('#labels'));
-const hub = createHub(renderer, labels);
-// Every chapter's ENTER WORLD leads through the portal into the same study.
-const study = createStudy(renderer, labels);
-
-const compositor = createCompositor();
-// The hub has its own atmosphere chain; worlds keep the bloom pipe so their buffers never collide.
-const bloomWorld = createBloomPipe(renderer);
-const scroll = createRiverScroll();
-const audio = createAudio();
-
-let mode = 'river'; // 'river' | 'world'
-let activeWorldId = null;
-let entered = false;
-let enterProgress = 0;
-let worldLocal = 0;
-
-function resize() {
-  width = window.innerWidth;
-  height = window.innerHeight;
-  renderer.setPixelRatio(dpr);
-  renderer.setSize(width, height, false);
-  const pw = Math.round(width * dpr);
-  const ph = Math.round(height * dpr);
-  bloomWorld.setSize(width, height, dpr);
-  compositor.uniforms.uRes.value.set(pw, ph);
-  hub.resize(width, height);
-  study.resize(width, height, dpr);
+let renderer = null;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: false, powerPreference: 'high-performance' });
+} catch {
+  // No 3D here: the whole story is still readable.
+  body.classList.add('no-gl');
+  $('[data-about]').inert = false;
 }
-window.addEventListener('resize', resize);
-resize();
+if (renderer) start(renderer);
 
-const pointer = new THREE.Vector2();
-window.addEventListener('pointermove', (e) => pointer.set((e.clientX / width) * 2 - 1, -(e.clientY / height) * 2 + 1));
+async function start(renderer) {
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  const quality = detectQuality(renderer.getContext());
+  const maxDpr = Math.min(window.devicePixelRatio || 1, quality.dpr);
+  let dpr = maxDpr;
+  let width = 1;
+  let height = 1;
 
-const GLYPHS = '░▒<>/\\|=+-_*#';
-function scramble(root) {
-  root.querySelectorAll('[data-scramble]').forEach((el, k) => {
-    const text = (el.dataset.text ??= el.textContent);
-    el.textContent = '';
-    gsap.to(el, { duration: 0.9, delay: k * 0.07, scrambleText: { text, chars: GLYPHS, speed: 0.7 } });
-  });
-}
-labels.onShow = scramble;
+  const labels = createLabels($('#labels'));
+  const compositor = createCompositor();
+  const scroll = createRiverScroll();
+  const audio = createAudio();
 
-/* ---------- Panels ---------- */
+  let mode = 'river'; // 'river' | 'world'
+  let entered = false;
+  let fade = 0;
+  let study = null;
+  let bloomWorld = null;
+  const pointer = new THREE.Vector2();
+  const still = new THREE.Vector2();
+  window.addEventListener('pointermove', (e) => e.pointerType !== 'touch' && pointer.set((e.clientX / width) * 2 - 1, -(e.clientY / height) * 2 + 1));
 
-const briefPanel = $('.brief');
-const panelsOpen = () => briefPanel.classList.contains('open');
-function closePanels() {
-  briefPanel.classList.remove('open');
-  if (mode === 'river') scroll.locked = !entered;
-}
-$('[data-close-brief]').addEventListener('click', closePanels);
-$('[data-open-brief]').addEventListener('click', () => {
-  briefPanel.classList.add('open');
-  scroll.locked = true;
-});
-window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    if (panelsOpen()) closePanels();
-    else if (mode === 'world' && !study.back()) leaveWorld();
+  /* ---------- Loading: the line fills as real work completes ---------- */
+
+  const loadText = $('[data-load-text]');
+  river.loading(0.06);
+  const step = async (label, amount) => {
+    loadText.textContent = label;
+    river.loading(amount);
+    await new Promise((r) => setTimeout(r, 30));
+  };
+
+  const hub = await createHub(renderer, quality, step);
+
+  function resize() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(width, height, false);
+    compositor.uniforms.uRes.value.set(Math.round(width * dpr), Math.round(height * dpr));
+    hub.resize(width, height, dpr);
+    bloomWorld?.setSize(width, height, dpr);
+    study?.resize(width, height);
+    river.layout();
   }
-  if ((e.key === 'e' || e.key === 'E') && mode === 'river' && hub.activeChapter) enterWorld(hub.activeChapter.id);
-});
-
-/* ---------- Enter / leave worlds ---------- */
-
-const enterCta = $('[data-enter-world]');
-const leaveBtn = $('[data-leave-world]');
-const titleRiver = $('[data-title-river]');
-const titleWorld = $('[data-title-world]');
-
-function enterWorld(id) {
-  const ch = CHAPTERS.find((c) => c.id === id);
-  if (!entered || mode !== 'river' || !ch?.enterable || panelsOpen()) return;
-  activeWorldId = id;
-  mode = 'world';
-  scroll.locked = true;
-  worldLocal = 0;
-  document.body.dataset.mode = 'world';
-  document.body.dataset.world = id;
-  leaveBtn.hidden = false;
-  enterCta.hidden = true;
-  titleRiver.hidden = true;
-  titleWorld.hidden = false;
-  $('[data-world-num]').textContent = `WORLD ${ch.numeral} / 05 — ${ch.place.toUpperCase()}`;
-  $('[data-world-title]').textContent = ch.title;
-  $('[data-world-line]').textContent = ch.line;
-  scramble(titleWorld);
-  study.playIntro(ch);
-  const fade = { v: 0 };
-  const tour = { v: 0 };
-  gsap.to(fade, {
-    v: 1,
-    duration: 2.2,
-    ease: 'power2.inOut',
-    onUpdate: () => {
-      enterProgress = fade.v;
-    },
-  });
-  gsap.to(tour, {
-    v: 1,
-    duration: 8,
-    ease: 'none',
-    onUpdate: () => {
-      worldLocal = tour.v;
-    },
-  });
-}
-
-function leaveWorld() {
-  if (mode !== 'world') return;
-  const fade = { v: enterProgress };
-  gsap.to(fade, {
-    v: 0,
-    duration: 1.6,
-    ease: 'power3.inOut',
-    onUpdate: () => {
-      enterProgress = fade.v;
-    },
-    onComplete() {
-      mode = 'river';
-      activeWorldId = null;
-      document.body.dataset.mode = 'river';
-      delete document.body.dataset.world;
-      leaveBtn.hidden = true;
-      titleWorld.hidden = true;
-      titleRiver.hidden = false;
-      scroll.locked = !entered;
-      scramble(titleRiver);
-    },
-  });
-}
-
-$('[data-enter-btn]').addEventListener('click', () => hub.activeChapter && enterWorld(hub.activeChapter.id));
-leaveBtn.addEventListener('click', leaveWorld);
-$('#gl').addEventListener('click', () => mode === 'world' && enterProgress > 0.85 && !panelsOpen() && study.click());
-
-$$('[data-go]').forEach((b) =>
-  b.addEventListener('click', () => {
-    if (panelsOpen()) return;
-    if (mode === 'world') leaveWorld();
-    const ch = CHAPTERS.find((c) => c.id === b.dataset.go);
-    if (ch) scroll.goTo(ch.t, 2.8);
-  }),
-);
-
-/* ---------- Chrome ---------- */
-
-const soundBtn = $('.sound');
-const setSound = (on) => (soundBtn.textContent = `SOUND: ${audio.toggle(on) ? 'ON' : 'OFF'}`);
-soundBtn.addEventListener('click', () => setSound(!audio.enabled));
-const hint = $('.hint');
-const chapterBtns = $$('[data-go]');
-const tracks = $$('.chapters .track i');
-
-function updateChrome(state) {
-  const ch = state?.activeChapter;
-  if (mode === 'river') {
-    enterCta.hidden = !(entered && ch);
-    if (ch) {
-      $('[data-cta-meta]').textContent = `CHAPTER ${ch.numeral} · ${ch.title.toUpperCase()} · ${ch.place.toUpperCase()}`;
-      $('[data-cta-docks]').textContent = ch.docks.map((d) => `${d.label}: ${d.hint}`).join('  ·  ');
-      const btn = $('[data-enter-btn]');
-      if (ch.enterable) {
-        btn.hidden = false;
-        btn.textContent = 'ENTER WORLD';
-      } else {
-        btn.hidden = true;
-      }
-    }
-    const t = scroll.p;
-    titleRiver.style.opacity = entered && t < 0.05 ? 1 - THREE.MathUtils.smoothstep(t, 0.02, 0.05) : 0;
-    hint.style.opacity = entered && t < 0.04 ? 0.7 : 0;
-    chapterBtns.forEach((b) => {
-      const c = CHAPTERS.find((x) => x.id === b.dataset.go);
-      b.classList.toggle('on', !!c && Math.abs(t - c.t) < 0.05);
-    });
-    tracks.forEach((el, i) => {
-      const a = CHAPTERS[i]?.t ?? 0;
-      const b = CHAPTERS[i + 1]?.t ?? 1;
-      const u = THREE.MathUtils.clamp((t - a) / (b - a), 0, 1);
-      el.style.transform = `scaleX(${u})`;
-    });
-    audio.setWorld(Math.min(3, Math.floor(t * 4)));
-  } else {
-    enterCta.hidden = true;
-    hint.style.opacity = 0;
-  }
-}
-
-/* ---------- Adaptive resolution ---------- */
-
-const perf = { wait: 2, time: 0, frames: 0, flips: 0, dir: 0 };
-function adapt(dt) {
-  if (perf.flips >= 4 || (perf.wait -= dt) > 0) return;
-  perf.time += dt;
-  perf.frames++;
-  if (perf.time < 3) return;
-  const fps = perf.frames / perf.time;
-  perf.time = perf.frames = 0;
-  let next = dpr;
-  if (fps < 38) next = Math.max(MAX_DPR * 0.55, dpr - 0.15);
-  else if (fps > 56) next = Math.min(MAX_DPR, dpr + 0.15);
-  if (next === dpr) return;
-  const dir = Math.sign(next - dpr);
-  if (perf.dir && dir !== perf.dir) perf.flips++;
-  perf.dir = dir;
-  dpr = next;
+  window.addEventListener('resize', resize);
   resize();
-}
 
-/* ---------- Frame ---------- */
+  /* ---------- The study is only fetched once the river is running ---------- */
 
-let last = performance.now();
-function frame(now) {
-  requestAnimationFrame(frame);
-  const dt = Math.min((now - last) / 1000, 0.05);
-  last = now;
-  const t = now / 1000;
+  let studyReady = null;
+  const loadStudy = () =>
+    (studyReady ??= (async () => {
+      const [{ createStudy }, { createBloomPipe }] = await Promise.all([import('./worlds/study.js'), import('./core/bloomPipe.js')]);
+      const s = createStudy(renderer, labels);
+      const b = createBloomPipe(renderer);
+      b.setSize(width, height, dpr);
+      s.resize(width, height);
+      s.update(0, 0, 0, still, false);
+      await renderer.compileAsync(s.scene, s.camera);
+      study = s;
+      bloomWorld = b;
+    })());
 
-  if (mode === 'river') scroll.update(dt);
+  /* ---------- About ---------- */
 
-  const state = hub.update(t, dt, scroll.p);
-
-  const u = compositor.uniforms;
-  // Hub: scene → AO → clouds + sky + aerial perspective → bloom (HDR) → our grade compositor.
-  u.tA.value = hub.render();
-  u.uToneA.value = hub.tone;
-  u.uExposureA.value = hub.exposure;
-  u.uProgress.value = mode === 'world' ? enterProgress : 0;
-  u.uTime.value = t;
-
-  if (mode === 'world' && activeWorldId) {
-    const interactive = enterProgress > 0.85 && !panelsOpen();
-    study.update(t, dt, worldLocal, pointer, interactive);
-    u.tB.value = bloomWorld.render(study.scene, study.camera);
-    u.uToneB.value = study.tone;
+  const about = $('[data-about]');
+  let opener = null;
+  const aboutOpen = () => about.classList.contains('open');
+  function setAbout(on) {
+    if (on) opener = document.activeElement;
+    about.classList.toggle('open', on);
+    about.inert = !on;
+    scroll.locked = on || !entered || mode !== 'river';
+    if (on) $('[data-close-about]').focus({ preventScroll: true });
+    else opener?.focus({ preventScroll: true });
   }
+  $$('[data-open-about]').forEach((b) =>
+    b.addEventListener('click', (e) => {
+      e.preventDefault();
+      setAbout(true);
+    }),
+  );
+  $('[data-close-about]').addEventListener('click', () => setAbout(false));
 
-  compositor.render(renderer);
+  /* ---------- Stepping into a chapter and back ---------- */
 
-  const inWorld = mode === 'world' && enterProgress > 0.5;
-  labels.update(inWorld ? study.camera : hub.camera, width, height, inWorld ? 'study' : 'hub', entered && !panelsOpen());
-  updateChrome(state);
-  audio.setEnergy(Math.abs(scroll.vel) + (mode === 'world' ? 0.2 : 0));
-  adapt(dt);
-}
+  const sheet = $('[data-sheet]');
+  const sheetBody = $('[data-sheet-body]');
+  const enterBtn = $('[data-enter-btn]');
+  let entering = false;
 
-/* ---------- Boot ---------- */
-
-async function boot() {
-  const text = $('.load-text');
-
-  const steps = [
-    ['Carving the riverbed', hub],
-    ['Furnishing the study', study],
-  ];
-
-  for (const [label, w] of steps) {
-    text.textContent = label;
-    if (w === hub) hub.update(0, 0, 0);
-    else w.update(0, 0, 0, pointer, false);
-    await renderer.compileAsync(w.scene, w.camera);
-    if (w === hub) hub.render();
-    else bloomWorld.render(w.scene, w.camera);
-    await new Promise((r) => setTimeout(r, 20));
-  }
-
-  text.textContent = 'Lighting the sky';
-  await hub.atmos.ready;
-  hub.update(0, 0, 0);
-
-  text.textContent = 'The river is ready';
-  $('.loader').classList.add('ready');
-  requestAnimationFrame(frame);
-}
-
-$$('[data-enter]').forEach((b) =>
-  b.addEventListener('click', () => {
-    if (b.dataset.enter === 'sound') setSound(true);
-    hub.playIntro();
-    gsap.to('.loader', { autoAlpha: 0, duration: 1.2, ease: 'power2.inOut' });
-    document.body.classList.remove('is-loading');
-    gsap.delayedCall(2.4, () => {
-      entered = true;
-      scroll.locked = false;
-      scramble(titleRiver);
-      // Drift down to just before the Nanded house unless the visitor has already started scrolling.
-      gsap.delayedCall(1.4, () => {
-        if (mode === 'river' && scroll.target < 0.01 && !panelsOpen()) scroll.goTo(CHAPTERS[0].t - 0.005, 3.4);
-      });
+  async function enterWorld(ch) {
+    if (!entered || entering || mode !== 'river' || !ch?.enterable || aboutOpen()) return;
+    entering = true;
+    enterBtn.textContent = study ? 'Step inside' : 'Opening the door';
+    await loadStudy();
+    enterBtn.textContent = 'Step inside';
+    entering = false;
+    mode = 'world';
+    scroll.locked = true;
+    body.classList.add('in-world');
+    sheetBody.replaceChildren(sheetFor(ch));
+    sheet.scrollTop = 0;
+    study.playIntro(ch);
+    const v = { v: fade };
+    gsap.to(v, { v: 1, duration: calm ? 0.4 : 1.9, ease: 'power2.inOut', onUpdate: () => (fade = v.v) });
+    gsap.delayedCall(calm ? 0.2 : 1.1, () => {
+      if (mode !== 'world') return;
+      sheet.classList.add('open');
+      sheet.inert = false;
+      sheet.setAttribute('aria-hidden', 'false');
+      $('[data-leave]').focus({ preventScroll: true });
     });
-  }),
-);
+  }
 
-if (import.meta.env.DEV) window.__river = { scroll, hub, study, enterWorld, leaveWorld };
+  function leaveWorld(then) {
+    if (mode !== 'world') return then?.();
+    sheet.classList.remove('open');
+    sheet.inert = true;
+    sheet.setAttribute('aria-hidden', 'true');
+    const v = { v: fade };
+    gsap.killTweensOf(v);
+    gsap.to(v, {
+      v: 0,
+      duration: calm ? 0.4 : 1.4,
+      ease: 'power2.inOut',
+      onUpdate: () => (fade = v.v),
+      onComplete() {
+        mode = 'river';
+        scroll.locked = !entered;
+        body.classList.remove('in-world');
+        body.style.cursor = '';
+        enterBtn.focus({ preventScroll: true });
+        then?.();
+      },
+    });
+  }
+  enterBtn.addEventListener('click', () => enterWorld(hub.activeChapter));
+  $('[data-leave]').addEventListener('click', () => leaveWorld());
+  $('#gl').addEventListener('click', () => mode === 'world' && fade > 0.9 && study.click());
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (aboutOpen()) setAbout(false);
+    else if (mode === 'world' && !study.back()) leaveWorld();
+  });
 
-boot();
+  /* ---------- Chapter text and river line ---------- */
+
+  const card = $('[data-chapter]');
+  const opening = $('[data-opening]');
+  const products = $('[data-products]');
+  let shown = null;
+  let swap = null;
+  function showChapter(ch) {
+    if (ch === shown) return;
+    shown = ch;
+    clearTimeout(swap);
+    card.classList.add('off');
+    swap = setTimeout(
+      () => {
+        card.hidden = !ch;
+        if (!ch) return;
+        $('[data-ch-title]').textContent = ch.title;
+        $('[data-ch-native]').textContent = ch.native;
+        $('[data-ch-years]').textContent = ch.when;
+        $('[data-ch-line]').textContent = ch.line;
+        enterBtn.hidden = !ch.enterable;
+        products.hidden = ch.enterable;
+        void card.offsetWidth;
+        card.classList.remove('off');
+      },
+      card.hidden ? 0 : 320,
+    );
+  }
+  river.stops((ch) => {
+    if (!entered || aboutOpen()) return;
+    const from = scroll.p;
+    history.replaceState(null, '', `#${ch.id}`);
+    leaveWorld(() => scroll.goTo(stopFor(ch), calm ? 0.01 : Math.min(6, 2.2 + Math.abs(ch.t - from) * 6)));
+  });
+
+  const soundBtn = $('[data-sound]');
+  const setSound = (on) => {
+    const now = audio.toggle(on);
+    soundBtn.textContent = now ? 'Sound on' : 'Sound off';
+    soundBtn.setAttribute('aria-pressed', String(!!now));
+  };
+  soundBtn.addEventListener('click', () => setSound(!audio.enabled));
+
+  /* ---------- Resolution follows the frame rate ---------- */
+
+  const perf = { wait: 2.5, time: 0, frames: 0, flips: 0, dir: 0 };
+  function adapt(dt) {
+    if (perf.flips >= 3 || (perf.wait -= dt) > 0) return;
+    perf.time += dt;
+    perf.frames++;
+    if (perf.time < 1.6) return;
+    const fps = perf.frames / perf.time;
+    perf.time = perf.frames = 0;
+    let next = dpr;
+    if (fps < 45) next = Math.max(Math.min(0.7, maxDpr), dpr * (fps < 28 ? 0.72 : 0.86));
+    else if (fps > 57) next = Math.min(maxDpr, dpr * 1.12);
+    if (Math.abs(next - dpr) < 0.02) return;
+    const dir = Math.sign(next - dpr);
+    if (perf.dir && dir !== perf.dir) perf.flips++;
+    perf.dir = dir;
+    dpr = next;
+    perf.wait = 0.6;
+    resize();
+  }
+
+  /* ---------- Frame ---------- */
+
+  let last = performance.now();
+  function draw(t, dt) {
+    const inWorld = mode === 'world';
+    const u = compositor.uniforms;
+    if (!inWorld) scroll.update(dt);
+    // Once the room fills the screen the river behind it is not drawn at all.
+    if (!inWorld || fade < 0.995) {
+      hub.update(t, dt, scroll.p, calm ? still : pointer);
+      u.tA.value = hub.render();
+      u.uExposureA.value = hub.exposure;
+      u.tBloom.value = hub.pipe.bloom.texture;
+      u.tRays.value = hub.pipe.rays.texture;
+    }
+    if (inWorld) {
+      study.update(t, dt, 1, pointer, fade > 0.9 && !aboutOpen());
+      u.tB.value = bloomWorld.render(study.scene, study.camera);
+    }
+    u.uProgress.value = inWorld ? fade : 0;
+    u.uTime.value = t;
+    compositor.render(renderer);
+    if (inWorld && study) labels.update(study.camera, width, height, 'study', fade > 0.9 && !aboutOpen());
+    else labels.update(hub.camera, width, height, 'hub', false);
+
+    if (!inWorld) {
+      const past = scroll.p > 0.035;
+      opening.style.opacity = entered && !past ? 1 : 0;
+      showChapter(entered && past ? hub.activeChapter : null);
+      river.progress(scroll.p, hub.activeChapter);
+      audio.setWorld(Math.min(3, Math.floor(scroll.p * 4)));
+    }
+    audio.setEnergy(Math.abs(scroll.vel) + (inWorld ? 0.2 : 0));
+  }
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    draw(now / 1000, dt);
+    adapt(dt);
+  }
+
+  /* ---------- Boot ---------- */
+
+  hub.lift = 1;
+  hub.update(0, 0, 0, still);
+  await step('Letting the water in', 0.85);
+  await renderer.compileAsync(hub.scene, hub.camera);
+  draw(0, 0);
+  await step('The river is ready', 1);
+  $('[data-loader]').classList.add('ready');
+  if (import.meta.env.DEV) window.__river = { gsap, scroll, hub, enterWorld, leaveWorld, draw, renderer, quality, loadStudy, get study() { return study; }, set entered(v) { entered = v; } };
+
+  requestAnimationFrame((now) => {
+    last = now;
+    frame(now);
+  });
+  hub.sky.sharpen();
+
+  $$('[data-begin]').forEach((b) =>
+    b.addEventListener('click', () => {
+      if (body.classList.contains('begun')) return;
+      body.classList.add('begun');
+      if (b.dataset.begin === 'sound') setSound(true);
+      gsap.to('[data-loader]', { autoAlpha: 0, duration: 1, ease: 'power2.inOut' });
+      const target = CHAPTERS.find((c) => `#${c.id}` === location.hash);
+      const v = { v: 1 };
+      gsap.to(v, { v: 0, duration: calm ? 0.01 : 4.2, delay: 0.3, ease: 'power2.inOut', onUpdate: () => (hub.lift = v.v) });
+      gsap.delayedCall(calm ? 0.1 : 3.2, () => {
+        body.classList.remove('is-loading');
+        entered = true;
+        scroll.locked = aboutOpen();
+        if (target) scroll.goTo(stopFor(target), calm ? 0.01 : 4);
+        setTimeout(loadStudy, 3500);
+      });
+    }),
+  );
+}

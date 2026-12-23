@@ -1,110 +1,128 @@
 import * as THREE from 'three';
-import gsap from 'gsap';
 import { CSM } from 'three/addons/csm/CSM.js';
-import { SkyLightProbe } from '@takram/three-atmosphere';
-import { createAtmospherePipe } from '../core/atmosphere.js';
-import {
-  LEN,
-  heightTexture,
-  heightBounds,
-  paletteTexture,
-  moodAt,
-  riverX,
-  heightAt,
-} from '../river/land.js';
-import { CHAPTERS } from '../river/story.js';
+import { createSky, airGLSL } from '../core/sky.js';
+import { createPipeline } from '../core/pipeline.js';
+import { LEN, heightTexture, heightBounds, paletteTexture, shadeTexture, paintShade, riverX, heightAt } from '../river/land.js';
+import { CHAPTERS, WATERS, EXPOSURES } from '../river/story.js';
 import { createTerrain } from '../river/terrain.js';
 import { createWater } from '../river/water.js';
 import { createGrass } from '../river/grass.js';
-import { createFlora, SHADOW_PROXY_LAYER } from '../river/flora.js';
-import { createMotes, createBirds } from '../river/sky.js';
+import { createForest, SHADOW_PROXY_LAYER } from '../river/forest.js';
+import { createBirds } from '../river/birds.js';
 import { createLandmarks } from '../river/landmarks.js';
-import { createOcean } from '../river/ocean.js';
+import { createCoast } from '../river/coast.js';
+import { createBoat } from '../river/boat.js';
 
-// Physical sky units are dim; exposure brings them to display range in the compositor.
-const EXPOSURE = 10;
+const { smoothstep, lerp, clamp } = THREE.MathUtils;
 
-export function createHub(renderer, labels) {
+async function loadTextures(renderer) {
+  const loader = new THREE.TextureLoader();
+  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const one = async (file, srgb) => {
+    const t = await loader.loadAsync(`./tex/${file}`);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.anisotropy = aniso;
+    return t;
+  };
+  const [ground, groundN, rock, rockN, water, noise] = await Promise.all([
+    one('ground.webp', true),
+    one('ground-n.webp'),
+    one('rock.webp', true),
+    one('rock-n.webp'),
+    one('water.webp'),
+    one('noise.png'),
+  ]);
+  return { ground, groundN, rock, rockN, water, noise };
+}
+
+/** Position along the chapters: 0 at the first, 1 at the second and so on, clamped at both ends. */
+export function chapterPosition(t) {
+  if (t <= CHAPTERS[0].t) return 0;
+  for (let i = 0; i < CHAPTERS.length - 1; i++) if (t < CHAPTERS[i + 1].t) return i + (t - CHAPTERS[i].t) / (CHAPTERS[i + 1].t - CHAPTERS[i].t);
+  return CHAPTERS.length - 1;
+}
+
+export async function createHub(renderer, quality, onStep = () => {}) {
+  const breathe = () => new Promise((r) => setTimeout(r));
+  const [sky, tex] = await Promise.all([createSky(renderer, { small: quality.name === 'low' }), loadTextures(renderer)]);
+  await onStep('Carving the riverbed', 0.3);
+
   const scene = new THREE.Scene();
-  // Painterly depth haze on top of the physical aerial perspective; colour follows the sky light.
-  scene.fog = new THREE.FogExp2('#dfe6ea', 0.0012);
-
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 9000);
-  camera.position.set(0, 18, 36);
+  const waterScene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(46, 1, 0.35, 5000);
+  const pipe = createPipeline(renderer, camera, quality, sky);
 
   const shared = {
+    ...sky.uniforms,
     uTime: { value: 0 },
     uHeight: { value: heightTexture },
     uHeightBounds: { value: heightBounds },
     uPalette: { value: paletteTexture },
     uLen: { value: LEN },
-    uSunDir: { value: new THREE.Vector3(-0.55, 0.32, -0.75).normalize() },
-    uSunColor: { value: new THREE.Color(1.6, 1.5, 1.35) },
-    uSkyTop: { value: new THREE.Color(0.02, 0.04, 0.08) },
-    uHorizon: { value: new THREE.Color(0.06, 0.06, 0.07) },
-    uFog: { value: new THREE.Color('#d9d6cc') },
-    // Irradiance / PI for unlit shaders that tint an albedo (river body, foam, ocean).
-    uAmbient: { value: new THREE.Color(0.1, 0.1, 0.1) },
-    // For effects authored in display space (motes) so they survive the exposure.
-    uUnlit: { value: 1 / EXPOSURE },
+    uShade: { value: shadeTexture },
+    uNoise: { value: tex.noise },
   };
-
-  const atmos = createAtmospherePipe(renderer, scene, camera);
-  shared.uSkyCube = { value: atmos.skyCube };
-  const skyProbe = new SkyLightProbe();
-  skyProbe.worldToECEFMatrix.copy(atmos.aerial.worldToECEFMatrix);
-  atmos.ready.then(() => (skyProbe.irradianceTexture = atmos.aerial.irradianceTexture));
 
   const csm = new CSM({
     camera,
     parent: scene,
-    cascades: 3,
-    maxFar: 360,
+    cascades: quality.cascades,
+    maxFar: 210,
     mode: 'practical',
-    shadowMapSize: 2048,
+    shadowMapSize: quality.shadow,
     lightDirection: new THREE.Vector3(0.5, -0.5, 0.5).normalize(),
     lightIntensity: 1,
     lightNear: 1,
-    lightFar: 2400,
-    lightMargin: 160,
+    lightFar: 1200,
+    lightMargin: 120,
   });
   csm.fade = true;
-  for (const l of csm.lights) {
-    l.shadow.bias = -0.0002;
-    l.shadow.normalBias = 0.05;
+  csm.lights.forEach((l) => {
+    l.shadow.bias = -0.0004;
+    l.shadow.normalBias = 0.06;
     l.shadow.camera.layers.enable(SHADOW_PROXY_LAYER);
-  }
-
-  scene.add(createTerrain(shared));
-  const water = createWater(shared);
-  scene.add(water.group);
-  // Dense field like the Three.js/Blender ref — thick blades near camera.
-  const grass = createGrass(shared, { count: 260000, size: 82 });
-  scene.add(grass);
-
-  const landmarks = createLandmarks(labels);
-  scene.add(landmarks.group);
-
-  // Trees and stones keep clear of every city and of the bank in front of it.
-  const avoid = landmarks.stations.flatMap((s) => [...(s.footprint ? [s.footprint] : []), [s.x, s.z + 12, 10]]);
-  scene.add(createFlora(shared, { avoid }));
-
-  const ocean = createOcean(shared);
-  scene.add(ocean.group);
-
-  const motes = createMotes(shared, 1600, new THREE.Vector3(56, 18, 56));
-  scene.add(motes);
-  const birds = createBirds(shared, 56);
-  scene.add(birds);
-
-  // Cascaded shadows patch every lit material; keep each material's own shader hook and cache key.
-  const lit = new Set();
-  scene.traverse((o) => {
-    const m = o.material;
-    if (m && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) lit.add(m);
+    l.shadow.autoUpdate = false;
   });
+
+  const landmarks = createLandmarks();
+  scene.add(landmarks.group);
+  const avoid = landmarks.stations.filter((s) => s.footprint).flatMap((s) => [s.footprint, [s.x, s.z + 12, 9]]);
+  landmarks.stations.forEach((s) => {
+    if (!s.footprint) return;
+    const [x, z, r] = s.footprint;
+    paintShade(x, z, r * 1.25, { dark: 0.45, worn: 0.9 });
+    paintShade(s.x, s.z + 12, 10, { worn: 0.7 });
+  });
+  await breathe();
+
+  const terrain = createTerrain(shared, tex);
+  scene.add(terrain);
+  await onStep('Planting the banks', 0.5);
+
+  const forest = createForest(renderer, shared, tex, quality, { avoid, sight: landmarks.stations.filter((s) => s.footprint) });
+  scene.add(forest);
+  await breathe();
+  const grass = createGrass(shared, quality.grass);
+  scene.add(grass);
+  const coast = createCoast(tex);
+  scene.add(coast);
+  const boat = createBoat(shared);
+  scene.add(boat.mesh);
+  scene.add(sky.mesh);
+  const birds = createBirds(shared);
+  scene.add(birds.mesh);
+
+  const water = createWater(shared, tex, pipe, quality);
+  waterScene.add(water);
+  water.material.uniforms.uBoat.value = boat.wake;
+  await onStep('Lighting the sky', 0.7);
+
+  /* Every lit material gets cascaded shadows and the same air between it and the camera. */
+  const lit = new Set();
+  scene.traverse((o) => o.material?.isMeshStandardMaterial && lit.add(o.material));
+  const airUniforms = { uHorizonTex: sky.uniforms.uHorizonTex, uAir: sky.uniforms.uAir };
   lit.forEach((m) => {
-    // The sky-rendered environment is the only ambient light here, so it must be taken at full strength.
     m.envMapIntensity = 1;
     const own = m.onBeforeCompile;
     const key = m.customProgramCacheKey();
@@ -113,151 +131,140 @@ export function createHub(renderer, labels) {
     m.onBeforeCompile = (s, r) => {
       own.call(m, s, r);
       shadows.call(m, s, r);
+      Object.assign(s.uniforms, airUniforms);
+      s.fragmentShader = s.fragmentShader
+        .replace('void main() {', `${airGLSL}\nvoid main() {`)
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = applyAir(gl_FragColor.rgb, (vec4(-vViewPosition, 0.0) * viewMatrix).xyz);');
     };
-    m.customProgramCacheKey = () => `${key}|csm`;
+    m.customProgramCacheKey = () => `${key}|hub`;
   });
 
-  const mood = {};
-  const sunColor = new THREE.Color();
-  const up = new THREE.Vector3(0, 1, 0);
-  const skyIrr = new THREE.Vector3();
-  const horizonTint = new THREE.Color();
-  const luma = (c) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
   const look = new THREE.Vector3();
-  const camPos = new THREE.Vector3();
-  let progress = 0;
-  let introLift = 18;
-  let activeChapter = null;
+  const goal = new THREE.Vector3();
+  const goalLook = new THREE.Vector3();
+  const lookNow = new THREE.Vector3();
+  const drift = new THREE.Vector2();
+  const shadowAt = csm.lights.map(() => ({ z: 1e9, x: 0, sun: new THREE.Vector3(), age: 0 }));
+  let lift = 1;
+  let started = false;
+  let active = null;
+  let portrait = 0;
+  const exposure = new THREE.Vector3(1, 1, 1);
+  let lastT = 0;
 
-  const introTween = gsap.to(
-    { v: 18 },
-    {
-      v: 0,
-      duration: 2.8,
-      ease: 'power3.out',
-      paused: true,
-      onUpdate() {
-        introLift = this.targets()[0].v;
-      },
-    },
-  );
-
-  // Chapter moods now steer the time of day and weather; colour comes from the physical sky.
-  function applyMood(t) {
-    moodAt(t, mood);
-    const sunDir = shared.uSunDir.value.fromArray(mood.sunDir).normalize();
-    atmos.setSun(sunDir);
-    atmos.sunColor(sunColor);
-    sunColor.lerp(horizonTint.copy(mood.sun).multiplyScalar(luma(sunColor) / Math.max(luma(mood.sun), 1e-3)), 0.25);
-    shared.uSunColor.value.copy(sunColor);
-    csm.lightDirection.copy(sunDir).negate();
-    for (const l of csm.lights) l.color.copy(sunColor);
-
-    skyProbe.sunDirection.copy(atmos.aerial.sunDirection);
-    skyProbe.position.copy(camera.position);
-    skyProbe.updateMatrixWorld();
-    skyProbe.update();
-    skyProbe.sh.getIrradianceAt(up, skyIrr);
-    const sky = shared.uSkyTop.value.setRGB(skyIrr.x, skyIrr.y, skyIrr.z).multiplyScalar(1 / Math.PI);
-    shared.uHorizon.value.copy(mood.horizon).multiplyScalar((luma(sky) * 1.7) / Math.max(luma(mood.horizon), 1e-3));
-    shared.uAmbient.value
-      .copy(sunColor)
-      .multiplyScalar(Math.max(sunDir.y, 0))
-      .add(horizonTint.setRGB(skyIrr.x, skyIrr.y, skyIrr.z))
-      .multiplyScalar(1 / Math.PI);
-
-    // Overcast monsoon in Pune, broken cumulus elsewhere.
-    atmos.clouds.coverage = THREE.MathUtils.clamp(0.3 + (2.6 - mood.sunI) * 0.32, 0.22, 0.62);
-
-    const air = shared.uFog.value.copy(mood.fog).multiplyScalar((luma(shared.uHorizon.value) * 1.1) / Math.max(luma(mood.fog), 1e-3));
-    scene.fog.color.copy(air);
-    const oceanAir = THREE.MathUtils.smoothstep(0.86, 1.0, t);
-    scene.fog.density = (0.0011 + 0.0005 * Math.sin(t * Math.PI)) * (1.0 - oceanAir * 0.6);
-  }
-
-  // Straight down-river camera only — never yaws toward landmarks.
-  function cameraFor(t, outPos, outLook) {
-    const z = -t * LEN;
-    const lookZ = z - 42;
-    // The camera trails the scroll point, so it follows the channel where it actually is, not where z is.
-    const camZ = z + 28;
-    const x = riverX(camZ);
-    const lx = riverX(lookZ);
-    let clear = 0;
-    for (const ox of [-14, -7, 0, 7, 14]) {
-      for (const oz of [-48, -36, -28, -16]) {
-        clear = Math.max(clear, heightAt(x + ox, camZ + oz));
-      }
-    }
-    // Rise a bit over the ocean mouth so the horizon reads.
-    const oceanLift = THREE.MathUtils.smoothstep(0.82, 1.0, t) * 4;
-    // Low over the water, just high enough to see past the banks ahead.
-    const elev = 6.5 + Math.min(4, clear * 0.08) + Math.sin(t * Math.PI) * 0.6 + oceanLift;
-    outPos.set(x, elev + introLift, camZ);
-    outPos.y = Math.max(outPos.y, clear * 0.55 + 4, heightAt(outPos.x, outPos.z) + 4);
-    outLook.set(lx, 1.6 + introLift * 0.08 - oceanLift * 0.15, lookZ);
-    return z;
+  // Always looks down-river. Low enough that the banks rise beside you and the water fills the frame.
+  function route(t, pointer) {
+    const z = -t * LEN + 28;
+    const sea = smoothstep(t, 0.86, 1);
+    const l = lift * lift * (3 - 2 * lift);
+    const y = 3.1 + Math.sin(t * Math.PI) * 0.5 + sea * 1.6 + l * 30 + portrait * 0.6;
+    drift.lerp(pointer, 0.04);
+    goal.set(riverX(z) + drift.x * 0.7, y + drift.y * 0.35, z + l * 26);
+    const lz = z - 34;
+    goalLook.set(lerp(riverX(lz), riverX(z - 60), 0.35) + drift.x * 2.2, 3.5 + sea * 0.4 + l * 4 + drift.y * 0.8, lz - l * 40);
+    goal.y = Math.max(goal.y, heightAt(goal.x, goal.z) + 1.8);
   }
 
   return {
-    name: 'hub',
-    tone: 0,
-    exposure: EXPOSURE,
     scene,
     camera,
-    atmos,
-    csm,
+    sky,
+    pipe,
     shared,
-    chapters: CHAPTERS,
+    forest,
     landmarks,
-    get progress() {
-      return progress;
-    },
     get activeChapter() {
-      return activeChapter;
+      return active;
     },
-    playIntro() {
-      introLift = 18;
-      introTween.restart();
+    get exposure() {
+      return exposure;
     },
-    resize(w, h) {
+    /** 1 = high above the spring, 0 = on the water. */
+    set lift(v) {
+      lift = v;
+    },
+    get lift() {
+      return lift;
+    },
+    resize(w, h, dpr) {
       camera.aspect = w / h;
+      portrait = clamp(1.3 - camera.aspect, 0, 0.8);
+      camera.fov = 46 + portrait * 22;
       camera.updateProjectionMatrix();
       csm.updateFrustums();
-      atmos.setSize(w, h);
+      shadowAt.forEach((s) => (s.z = 1e9));
+      pipe.setSize(Math.round(w * dpr), Math.round(h * dpr));
     },
-    update(t, dt, riverT) {
-      progress = riverT;
+    update(t, dt, progress, pointer = drift) {
       shared.uTime.value = t;
-      applyMood(riverT);
+      const pos = chapterPosition(progress);
+      sky.set(pos, scene);
+      const i = Math.min(Math.floor(pos), WATERS.length - 2);
+      const f = pos - i;
+      exposure.fromArray(EXPOSURES[i]).lerp(look.fromArray(EXPOSURES[i + 1]), smoothstep(f, 0.2, 0.85));
+      const u = water.material.uniforms;
+      ['ext', 'scatter'].forEach((k) => {
+        const to = k === 'ext' ? u.uExt.value : u.uScatter.value;
+        to.set(...WATERS[i][k].map((v, c) => lerp(v, WATERS[i + 1][k][c], f)));
+      });
+      sky.uniforms.uAir.value.set(lerp(0.0021, 0.0011, smoothstep(pos, 3, 4)) + 0.0006 * Math.exp(-(pos ** 2) * 6), 90);
 
-      const camZ = cameraFor(riverT, camPos, look);
-      // Slow ease along the river path only (no bank turn).
-      camera.position.lerp(camPos, 1 - Math.exp(-dt * 1.55));
-      const lookNow = camera.userData.lookTarget ?? (camera.userData.lookTarget = look.clone());
-      lookNow.lerp(look, 1 - Math.exp(-dt * 1.8));
-      camera.lookAt(lookNow);
+      const speed = dt > 0 ? (progress - lastT) / dt : 0;
+      lastT = progress;
+      route(progress, pointer);
+      if (!started) {
+        camera.position.copy(goal);
+        lookNow.copy(goalLook);
+        started = true;
+      } else {
+        const k = 1 - Math.exp(-dt * 4);
+        camera.position.lerp(goal, k);
+        lookNow.lerp(goalLook, k);
+      }
+      camera.lookAt(look.copy(lookNow));
+      // Banks a touch into each bend, like standing in a boat.
+      camera.rotateZ(clamp((riverX(camera.position.z - 14) - riverX(camera.position.z)) * -0.0028, -0.035, 0.035));
       camera.updateMatrixWorld();
+
+      const sun = shared.uSunDir.value;
+      csm.lightDirection.copy(sun).negate();
+      // Near shadows follow every step; the wide ones are only redrawn after the camera has moved.
+      const keep = csm.lights.map((l) => [l.position.clone(), l.target.position.clone()]);
       csm.update();
-      atmos.update();
-
-      grass.update(camera.position.x, camera.position.z);
-      landmarks.update(t, camZ);
-      motes.update(camera.position, renderer.getPixelRatio());
-      birds.update(camera.position, renderer.getPixelRatio());
-
-      const near = landmarks.nearest(camZ, 60);
-      activeChapter = near && Math.abs(camZ - near.z) < 48 ? near.chapter : null;
-
-      // Keep 3D landmarks clear — chapter info lives in the bottom ENTER CTA.
-      landmarks.stations.forEach((s) => {
-        s.label.visible = false;
+      csm.lights.forEach((l, k) => {
+        const s = shadowAt[k];
+        l.color.copy(shared.uSunColor.value);
+        const moved = Math.hypot(camera.position.x - s.x, camera.position.z - s.z);
+        const due = moved > [0.05, 2.5, 6][k] || s.sun.dot(sun) < 0.99999 || (k === 0 && ++s.age > 3);
+        if (due) {
+          s.x = camera.position.x;
+          s.z = camera.position.z;
+          s.sun.copy(sun);
+          s.age = 0;
+          l.shadow.needsUpdate = true;
+        } else {
+          l.position.copy(keep[k][0]);
+          l.target.position.copy(keep[k][1]);
+        }
+        l.updateMatrixWorld();
+        l.target.updateMatrixWorld();
       });
 
-      return { activeChapter, nearStation: near };
+      terrain.userData.update(camera.position);
+      grass.userData.update(camera.position.x, camera.position.z);
+      forest.userData.update(camera.position.x, camera.position.z);
+      boat.update(t, dt, camera.position.z, speed, 1 - portrait);
+      boat.mesh.visible = lift < 0.9;
+      birds.update(camera);
+      water.userData.update(camera);
+      const z = -progress * LEN;
+      active = landmarks.stations.find((s) => z < s.z + 48 && z > s.z - 12)?.chapter ?? null;
+      landmarks.group.children.forEach((g) => (g.visible = g.position.z < camera.position.z + 60));
+      coast.visible = camera.position.z < -300;
+      return active;
     },
     render() {
-      return atmos.render();
+      return pipe.render(scene, waterScene);
     },
   };
 }

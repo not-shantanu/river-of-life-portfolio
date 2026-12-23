@@ -13,7 +13,7 @@ export function createBloomPipe(renderer) {
 
   const hdr = new THREE.WebGLRenderTarget(Math.max(1, size.x), Math.max(1, size.y), {
     type: THREE.HalfFloatType,
-    samples: 0,
+    samples: 4,
   });
 
   const composer = new EffectComposer(renderer, hdr);

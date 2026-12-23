@@ -83,6 +83,7 @@ const textures = {};
 
 /** Painted leaf-cluster card for a species, cached. */
 export function leafTexture(kind) {
+  if (kind === 'bush') kind = 'leafy';
   if (textures[kind]) return textures[kind];
   // Drawn in 512 units on a 2x canvas so close-up canopies stay sharp.
   const size = 512;
@@ -92,12 +93,12 @@ export function leafTexture(kind) {
 
   if (kind === 'leafy') {
     // Neem / mango: dense dark olive leaves with a few sunlit yellow-green ones.
-    broadLeaves(ctx, random, size, 360, { hue: [76, 94], sat: [30, 44], light: [19, 30] });
-    broadLeaves(ctx, random, size, 60, { hue: [74, 86], sat: [38, 50], light: [29, 36] });
+    broadLeaves(ctx, random, size, 330, { hue: [74, 92], sat: [36, 52], light: [22, 34] });
+    broadLeaves(ctx, random, size, 90, { hue: [68, 82], sat: [44, 58], light: [34, 44] });
   } else if (kind === 'banyan') {
     // Banyan: broad, leathery, deep green ovals.
-    broadLeaves(ctx, random, size, 300, { hue: [92, 108], sat: [28, 40], light: [16, 26] });
-    broadLeaves(ctx, random, size, 50, { hue: [88, 100], sat: [34, 46], light: [26, 33] });
+    broadLeaves(ctx, random, size, 300, { hue: [86, 102], sat: [32, 46], light: [19, 30] });
+    broadLeaves(ctx, random, size, 80, { hue: [78, 92], sat: [38, 50], light: [30, 40] });
   } else if (kind === 'ashoka') {
     // Polyalthia: long, narrow, wavy leaves hanging down the column.
     for (let i = 0; i < 260; i++) {
@@ -110,7 +111,7 @@ export function leafTexture(kind) {
     broadLeaves(ctx, random, size, 90, { hue: [82, 98], sat: [26, 38], light: [20, 28] });
     for (let i = 0; i < 170; i++) {
       const [x, y] = clusterPoint(random, size);
-      flower(ctx, x, y, 9 + random() * 6, hsl(330 + random() * 18, 55 + random() * 25, 68 + random() * 18), hsl(48, 80, 70));
+      flower(ctx, x, y, 9 + random() * 6, hsl(328 + random() * 16, 40 + random() * 20, 70 + random() * 16), hsl(48, 80, 70));
     }
   } else if (kind === 'gulmohar') {
     // Flame tree: feathery bipinnate leaves and clusters of scarlet-orange flowers.
@@ -131,9 +132,9 @@ export function leafTexture(kind) {
         for (const sgn of [-1, 1]) leaf(ctx, px, py, 9, 3, dir + sgn * 1.2 - Math.PI / 2, hsl(88 + random() * 14, 38, l), null);
       }
     }
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 46; i++) {
       const [x, y] = clusterPoint(random, size);
-      flower(ctx, x, y, 8 + random() * 5, hsl(4 + random() * 16, 82 + random() * 10, 46 + random() * 12), hsl(45, 90, 60), 5);
+      flower(ctx, x, y, 8 + random() * 5, hsl(4 + random() * 14, 62 + random() * 12, 38 + random() * 11), hsl(45, 90, 60), 5);
     }
   } else if (kind === 'palm') {
     // One frond, base at the bottom of the card: a rachis with long tapering leaflets.
@@ -146,7 +147,7 @@ export function leafTexture(kind) {
       for (const sgn of [-1, 1]) {
         const l = 26 + random() * 16;
         // Leaflets angle outward and towards the frond tip.
-        leaf(ctx, size / 2, y, len, 4.5, -sgn * (1.05 + random() * 0.12), hsl(68 + random() * 18, 40 + random() * 15, l), null);
+        leaf(ctx, size / 2, y, len, 6, -sgn * (1.05 + random() * 0.12), hsl(66 + random() * 18, 44 + random() * 15, l + 4), null);
       }
     }
     ctx.strokeStyle = hsl(55, 35, 40);
@@ -261,7 +262,7 @@ const SPECS = {
       { children: 4, start: 0.3, angle: 0.8, length: 1.7, radius: 0.55, segs: 4, sides: 5, lift: 0.08 },
       { children: 3, start: 0.35, angle: 0.9, length: 0.9, radius: 0.55, segs: 2, sides: 3, lift: 0.1 },
     ],
-    leaves: { per: 5, spread: 0.45, size: 1.1, flatten: 1.0 },
+    leaves: { per: 10, spread: 0.6, size: 1.2, flatten: 1.0 },
     gnarl: 0.12,
   },
   // Pink trumpet tree: upright, lighter crown.
@@ -272,7 +273,7 @@ const SPECS = {
       { children: 4, start: 0.35, angle: 0.7, length: 1.5, radius: 0.55, segs: 4, sides: 5, lift: 0.1 },
       { children: 3, start: 0.4, angle: 0.85, length: 0.8, radius: 0.55, segs: 2, sides: 3, lift: 0.1 },
     ],
-    leaves: { per: 5, spread: 0.42, size: 1.0, flatten: 1.0 },
+    leaves: { per: 8, spread: 0.5, size: 1.05, flatten: 1.0 },
     gnarl: 0.1,
   },
   // Gulmohar: short thick trunk under a wide, flat umbrella.
@@ -283,7 +284,7 @@ const SPECS = {
       { children: 4, start: 0.3, angle: 0.9, length: 2.0, radius: 0.55, segs: 4, sides: 5, lift: 0.04 },
       { children: 3, start: 0.4, angle: 0.9, length: 1.0, radius: 0.55, segs: 2, sides: 3, lift: 0.06 },
     ],
-    leaves: { per: 5, spread: 0.5, size: 1.2, flatten: 2.2 },
+    leaves: { per: 8, spread: 0.55, size: 1.25, flatten: 2.2 },
     gnarl: 0.14,
   },
   // Banyan: massive low trunk, limbs spreading flat, aerial roots dropping to the ground.
@@ -294,7 +295,7 @@ const SPECS = {
       { children: 4, start: 0.3, angle: 0.85, length: 2.4, radius: 0.55, segs: 4, sides: 5, lift: 0.05 },
       { children: 3, start: 0.35, angle: 0.9, length: 1.1, radius: 0.55, segs: 2, sides: 3, lift: 0.08 },
     ],
-    leaves: { per: 6, spread: 0.5, size: 1.25, flatten: 2.0 },
+    leaves: { per: 9, spread: 0.6, size: 1.3, flatten: 2.0 },
     gnarl: 0.07,
     roots: 4,
   },
@@ -494,9 +495,31 @@ function palm(seed) {
   return { bark: bark.geometry(), leaves, barkProxy: coarse.geometry(), leavesProxy: leaves };
 }
 
-export const TREE_KINDS = ['leafy', 'blossom', 'gulmohar', 'palm', 'banyan', 'ashoka'];
+// Scrub: a mound of leaves on the ground, cheap enough to fill the gaps between trees.
+function bush(seed) {
+  const random = rng(seed);
+  const points = [];
+  for (let i = 0; i < 74; i++) {
+    const a = random() * Math.PI * 2;
+    const y = random();
+    const r = Math.sqrt(1 - y * y * 0.8) * (0.55 + random() * 0.45);
+    points.push(new THREE.Vector3(Math.cos(a) * r * 1.25, 0.15 + y * 1.15, Math.sin(a) * r * 1.1));
+  }
+  const spec = { spread: 0.16, size: 0.95, flatten: 1 };
+  const leaves = leafCards(points, spec, random);
+  const b = new Builder();
+  for (let k = 0; k < 4; k++) {
+    const a = k * 1.7 + random();
+    tube(b, [new THREE.Vector3(0, -0.2, 0), new THREE.Vector3(Math.cos(a) * 0.3, 0.5, Math.sin(a) * 0.3), new THREE.Vector3(Math.cos(a) * 0.6, 1, Math.sin(a) * 0.6)], [0.05, 0.035, 0.015], 4);
+  }
+  const bark = b.geometry();
+  return { bark, leaves, barkProxy: bark, leavesProxy: leafCards(points.filter((_, i) => i % 2 === 0), { ...spec, size: 1.2 }, rng(seed + 1)) };
+}
+
+export const TREE_KINDS = ['leafy', 'blossom', 'gulmohar', 'palm', 'banyan', 'ashoka', 'bush'];
 
 /** Bark and leaf geometry for one tree of a species; different seeds give different trees. */
 export function buildTree(kind, seed) {
+  if (kind === 'bush') return bush(seed);
   return kind === 'palm' ? palm(seed) : broadleaf(kind, seed);
 }

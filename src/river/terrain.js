@@ -1,76 +1,127 @@
 import * as THREE from 'three';
-import { noise } from '../lib/noise.js';
-import { paletteGLSL, terrainGeometries, outerGeometry } from './land.js';
+import { paletteGLSL, terrainStrips, outerGeometry } from './land.js';
 
-// Shared by the terrain and grass so blades sit on ground of exactly the same colour.
+/** Broad colour of the land, shared by ground and grass so blades melt into the soil they stand on. */
 export const groundColorGLSL = /* glsl */ `
-vec3 groundColor(vec2 p, float y, float slope) {
-  float n1 = snoise(vec3(p * 0.025, 0.0));
-  float n2 = snoise(vec3(p * 0.13, 1.7));
-  vec3 col = mix(pal(0.0, p.y), pal(1.0, p.y), smoothstep(-0.6, 0.8, n1 * 0.8 + n2 * 0.35));
-  col = mix(col, pal(2.0, p.y), smoothstep(0.25, 0.85, n1 + n2 * 0.25) * 0.75);
-  float sand = 1.0 - smoothstep(0.5 + n2 * 0.2, 1.0 + n2 * 0.35, y);
-  col = mix(col, pal(3.0, p.y), sand);
-  float rock = smoothstep(0.34, 0.52, slope + n2 * 0.06);
-  float high = smoothstep(16.0, 34.0, y + n1 * 8.0) * 0.7;
-  col = mix(col, pal(4.0, p.y), max(rock, high));
-  return col;
+uniform sampler2D uNoise;
+uniform sampler2D uShade;
+vec4 nz(vec2 p) { return textureLod(uNoise, p, 0.0); }
+vec4 landShade(vec2 p) { return textureLod(uShade, vec2((p.x - uHeightBounds.x) / uHeightBounds.z, (uHeightBounds.y - p.y) / uHeightBounds.w), 0.0); }
+// rgb: turf colour, a: how much of the ground is turf rather than bare soil.
+vec4 turf(vec2 p, float y) {
+  float n1 = nz(p * 0.0041).r, n2 = nz(p * 0.019 + 0.37).g, n3 = nz(p * 0.083 + 0.11).r;
+  vec3 c = mix(pal(0.0, p.y), pal(1.0, p.y), smoothstep(0.2, 0.85, n1 * 0.55 + n2 * 0.45));
+  float dry = smoothstep(0.52, 0.95, n2 * 0.6 + (1.0 - n1) * 0.4 + clamp(y - 7.0, 0.0, 14.0) * 0.018);
+  c = mix(c, pal(2.0, p.y), dry * 0.85);
+  c *= 0.82 + 0.36 * n3;
+  float bare = smoothstep(0.66, 0.86, n3 * 0.45 + n1 * 0.35 + dry * 0.3);
+  float bank = smoothstep(0.2 + n2 * 0.42, 0.5 + n2 * 0.7, y);
+  return vec4(c, (1.0 - bare * 0.8) * bank);
 }
 `;
 
-export function createTerrain(shared) {
-  const material = new THREE.MeshStandardMaterial({
-    roughness: 0.95,
-    metalness: 0.0,
-    envMapIntensity: 0.2,
-  });
+export function createTerrain(shared, tex) {
+  const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   material.onBeforeCompile = (s) => {
-    s.uniforms.uPalette = shared.uPalette;
-    s.uniforms.uLen = shared.uLen;
-    s.uniforms.uTime = shared.uTime;
+    Object.assign(s.uniforms, shared, {
+      tGround: { value: tex.ground },
+      tGroundN: { value: tex.groundN },
+      tRock: { value: tex.rock },
+      tRockN: { value: tex.rockN },
+    });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vW;\nvarying vec3 vNw;')
-      .replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.0)).xyz;\nvNw = normalize(mat3(modelMatrix) * normal);',
-      );
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position;\nvNw = normal;');
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vW;\nvarying vec3 vNw;\nuniform float uTime;\n${noise}\n${paletteGLSL}\n${groundColorGLSL}`,
+        `#include <common>
+        varying vec3 vW;
+        varying vec3 vNw;
+        uniform vec4 uHeightBounds;
+        uniform sampler2D tGround, tGroundN, tRock, tRockN;
+        ${paletteGLSL}
+        ${groundColorGLSL}
+        vec3 gBump; float gRough; float gShade;
+        vec2 slopeOf(vec4 t) { return (t.rg * 2.0 - 1.0); }`,
       )
       .replace(
         'vec4 diffuseColor = vec4( diffuse, opacity );',
-        `float slope = 1.0 - clamp(vNw.y, 0.0, 1.0);
-        vec3 col = groundColor(vW.xz, vW.y, slope);
-        float brush = snoise(vec3(vW.x * 0.9, vW.z * 0.3, 3.1));
-        float speck = snoise(vec3(vW.xz * 3.1, 5.0));
-        col *= 0.9 + 0.1 * brush + 0.05 * speck;
-        float wet = 1.0 - smoothstep(-0.2, 0.32, vW.y);
-        col *= mix(1.0, 0.55, wet);
-        // Soil crumbs + pebble speckle so ground reads as land, not a gradient sheet.
-        float crumb = snoise(vec3(vW.xz * 6.5, 2.2));
-        float pebble = smoothstep(0.72, 0.9, snoise(vec3(vW.xz * 18.0, 4.0)));
-        col = mix(col, col * vec3(0.9, 0.84, 0.72), pebble * (1.0 - wet) * 0.08);
-        col *= 0.92 + 0.08 * crumb;
-        // Worn footpath ribbon a little off the river.
-        float path = 1.0 - smoothstep(0.0, 1.6, abs(snoise(vec3(vW.x * 0.02, vW.z * 0.008, 1.0)) * 8.0));
-        path *= smoothstep(1.2, 3.5, vW.y) * (1.0 - slope);
-        col = mix(col, vec3(0.62, 0.5, 0.34), path * 0.45);
-        float caustic = pow(1.0 - abs(snoise(vec3(vW.xz * 0.9, uTime * 0.5))), 6.0);
-        col += pal(5.0, vW.z) * caustic * wet * 0.35;
+        `vec3 Nw = normalize(vNw);
+        float dist = length(cameraPosition - vW);
+        vec4 T = turf(vW.xz, vW.y);
+        bool inside = vW.x > uHeightBounds.x && vW.x < uHeightBounds.x + uHeightBounds.z && vW.z < uHeightBounds.y && vW.z > uHeightBounds.y - uHeightBounds.w;
+        vec4 S = inside ? landShade(vW.xz) : vec4(1.0, 0.0, 0.0, 0.0);
+
+        // The scan at two scales, the second rotated, so the eye never finds the tile.
+        vec2 uv = vW.xz * 0.21;
+        vec2 uv2 = mat2(0.78, 0.62, -0.62, 0.78) * vW.xz * 0.047 + 0.3;
+        vec3 a1 = texture2D(tGround, uv).rgb, a2 = texture2D(tGround, uv2).rgb;
+        vec3 n1 = texture2D(tGroundN, uv).rgb, n2 = texture2D(tGroundN, uv2).rgb;
+        float mixFar = smoothstep(14.0, 70.0, dist);
+        vec3 detail = mix(a1, a2, 0.35 + 0.4 * mixFar);
+        float lum = dot(detail, vec3(0.3, 0.6, 0.1)) / 0.27;
+        float green = clamp((detail.g - detail.r) * 9.0 + 0.35, 0.0, 1.0);
+
+        float cover = clamp(T.a * 1.25 - 0.12, 0.0, 1.0) * (1.0 - S.b);
+        cover *= smoothstep(-0.25, 0.35, cover - 0.45 + (green - 0.4) * 0.5 + (n1.b - 0.5) * 0.5) ;
+        vec3 soil = mix(pal(3.0, vW.z), pal(3.0, vW.z) * vec3(0.66, 0.6, 0.54), smoothstep(0.35, 1.3, vW.y));
+        // Gravel and drift gather in bands along the bank.
+        float grit = nz(vW.xz * 0.37).b * 0.7 + nz(vW.xz * 1.3).r * 0.3;
+        soil *= 0.72 + 0.5 * grit;
+        soil = mix(soil, vec3(0.105, 0.066, 0.038), S.g * 0.75);
+        vec3 col = mix(soil, T.rgb * 0.86, cover) * mix(0.4, 1.35, clamp(lum * 0.72, 0.0, 1.0));
+
+        // Rock wherever it is too steep for soil: projected from the sides, with strata showing.
+        vec4 macro = nz(vW.xz * 0.013);
+        float slope = 1.0 - Nw.y;
+        float rocky = smoothstep(0.13, 0.27, slope + (macro.r - 0.5) * 0.09 + (n1.b - 0.5) * 0.06);
+        gBump = vec3(slopeOf(vec4(n1, 0.0)).x, 0.0, -slopeOf(vec4(n1, 0.0)).y) * 1.5 * (1.0 - mixFar) + vec3(slopeOf(vec4(n2, 0.0)).x, 0.0, -slopeOf(vec4(n2, 0.0)).y) * 0.5;
+        float wetness = 1.0 - smoothstep(0.02, 0.34 + (macro.g - 0.5) * 0.25, vW.y);
+        if (rocky > 0.01) {
+          float f = vW.y > 24.0 ? 0.018 : 0.085;
+          vec2 w = abs(Nw.xz); w /= w.x + w.y + 1e-4;
+          vec2 ux = vW.zy * f, uz = vW.xy * f;
+          vec3 r = texture2D(tRock, ux).rgb * w.x + texture2D(tRock, uz).rgb * w.y;
+          vec3 rn = texture2D(tRockN, ux).rgb * w.x + texture2D(tRockN, uz).rgb * w.y;
+          float strata = 0.8 + 0.4 * nz(vec2(vW.y * 0.045, macro.r * 0.06)).r;
+          vec3 rc = r / 0.25 * pal(4.0, vW.z) * strata * mix(0.62, 1.1, rn.b);
+          rc = mix(rc, T.rgb * 0.7, smoothstep(0.5, 0.95, Nw.y + (macro.g - 0.5) * 0.5) * 0.5);
+          col = mix(col, rc, rocky);
+          vec2 rs = (rn.rg * 2.0 - 1.0) * 1.3;
+          gBump = mix(gBump, vec3(rs.x * w.y, rs.y, rs.x * w.x), rocky);
+        }
+        // Wet margin: darker and shinier where the river laps the bank.
+        col *= mix(1.0, 0.42, wetness);
+        gRough = mix(0.96, 0.66, wetness * (1.0 - smoothstep(-0.05, 0.3, -vW.y)));
+        gShade = S.r;
         vec4 diffuseColor = vec4(col, opacity);`,
+      )
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
+      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(Nw + gBump * (1.0 - smoothstep(60.0, 220.0, dist) * 0.7)), 0.0)).xyz);')
+      .replace(
+        '#include <aomap_fragment>',
+        `reflectedLight.indirectDiffuse *= gShade;
+        reflectedLight.directDiffuse *= mix(1.0, gShade, smoothstep(90.0, 160.0, dist));
+        reflectedLight.indirectSpecular *= gShade * 0.6;`,
       );
   };
 
   const group = new THREE.Group();
-  for (const g of terrainGeometries(12)) {
-    const mesh = new THREE.Mesh(g, material);
+  const strips = terrainStrips().map(({ lods, z0, z1 }) => {
+    const mesh = new THREE.Mesh(lods[0], material);
     mesh.receiveShadow = true;
     group.add(mesh);
-  }
+    return { mesh, lods, z0, z1 };
+  });
   const outer = new THREE.Mesh(outerGeometry(), material);
-  outer.receiveShadow = false;
   group.add(outer);
+  group.userData.update = (camera) => {
+    for (const s of strips) {
+      const d = Math.max(0, s.z1 - camera.z, camera.z - s.z0);
+      s.mesh.geometry = s.lods[d < 60 ? 0 : d < 190 ? 1 : 2];
+      s.mesh.visible = s.z1 < camera.z + 20;
+    }
+  };
   return group;
 }

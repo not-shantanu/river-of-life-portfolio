@@ -3,151 +3,88 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Shantanu Khoraskar — River of Life</title>
-    <meta
-      name="description"
-      content="Shantanu Khoraskar — Product Designer II at Seismic. Builder of SearchQuik & Figma plugins. River portfolio: Nanded → Pune → Mumbai → Hyderabad."
-    />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Geist+Mono:wght@400;500&family=Shantell+Sans:wght@400;600&family=Unbounded:wght@500;700;800&display=swap"
-      rel="stylesheet"
-    />
+    <title>Shantanu Khoraskar, product designer: River of Life</title>
+    <meta name="description" content="Shantanu Khoraskar is a Product Designer II at Seismic. Travel the river from Nanded to Pune, Mumbai, Hyderabad and the sea, and see the work along the way." />
+    <meta name="theme-color" content="#d9d3c3" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Shantanu Khoraskar: River of Life" />
+    <meta property="og:description" content="A product designer's life as one day on a river, from dawn in Nanded to sunset at sea." />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="./sky/sky.json" as="fetch" crossorigin />
+    <link rel="preload" href="./sky/nanded-s.webp" as="image" crossorigin />
   </head>
-  <body data-mode="river" class="is-loading">
-    <canvas id="gl"></canvas>
-    <div id="labels"></div>
+  <body class="is-loading">
+    <canvas id="gl" aria-label="An interactive river landscape. The same story is available as text under About."></canvas>
+    <div id="labels" aria-hidden="true"></div>
 
     <div class="ui">
-      <header class="ui-top">
-        <div class="mark">
-          <span class="logo">SHANTANU</span>
-          <span class="mono meta">PRODUCT DESIGNER II · SEISMIC<br />RIVER OF LIFE — NANDED→HYDERABAD</span>
+      <header class="top">
+        <a class="name" href="#about" data-open-about>
+          <strong>Shantanu Khoraskar</strong>
+          <span>Product Designer II, Seismic</span>
+        </a>
+        <div class="tools">
+          <button class="text-btn" data-sound aria-pressed="false">Sound off</button>
+          <button class="text-btn" data-open-about>About</button>
         </div>
-        <button class="mono bracket" data-open-brief>////// BRIEF</button>
       </header>
 
-      <section class="title title-river" data-title-river>
-        <p class="mono dim" data-scramble>SHANTANU KHORASKAR · PRODUCT DESIGNER II · SEISMIC</p>
-        <h1>RIVER<br />OF LIFE</h1>
-        <p class="mono sub">
-          Scroll the land. Confluences: Nanded → Pune → Mumbai → Hyderabad → ocean. Enter each world for the work and the life.
-        </p>
+      <section class="opening" data-opening>
+        <h1>River of Life</h1>
+        <p>One day on the water, from dawn in Nanded to sunset at sea. <span data-how>Scroll</span> to drift.</p>
       </section>
 
-      <section class="title title-world" data-title-world hidden>
-        <p class="mono dim" data-world-num>WORLD</p>
-        <h1 data-world-title>Childhood</h1>
-        <p class="mono sub" data-world-line></p>
+      <section class="chapter" data-chapter aria-live="polite" hidden>
+        <p class="chapter-years" data-ch-years></p>
+        <h2><span data-ch-title></span> <span class="native" lang="mr" data-ch-native></span></h2>
+        <p class="chapter-line" data-ch-line></p>
+        <button class="go" data-enter-btn>Step inside</button>
+        <ul class="products" data-products hidden></ul>
       </section>
 
-      <div class="enter-cta mono" data-enter-world hidden>
-        <p class="dim" data-cta-meta>CHAPTER 01 · CHILDHOOD</p>
-        <button class="bracket" data-enter-btn>ENTER WORLD</button>
-        <p class="dim docks" data-cta-docks></p>
-      </div>
-
-      <footer class="ui-bottom">
-        <button class="mono sound">SOUND: OFF</button>
-        <nav class="mono chapters" data-chapters>
-          <button data-go="childhood" title="Nanded">01</button>
-          <span class="track"><i></i></span>
-          <button data-go="pune" title="Pune · VIIT">02</button>
-          <span class="track"><i></i></span>
-          <button data-go="mumbai" title="Mumbai · Instinct">03</button>
-          <span class="track"><i></i></span>
-          <button data-go="hyderabad" title="Hyderabad · Seismic">04</button>
-          <span class="track"><i></i></span>
-          <button data-go="ocean" title="Ocean · SearchQuik · plugins">05</button>
-        </nav>
-        <button class="mono bracket leave" data-leave-world hidden>LEAVE WORLD</button>
-      </footer>
-      <p class="mono hint">SCROLL ↓</p>
+      <nav class="river-nav" aria-label="Chapters">
+        <svg viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true">
+          <path data-river-line />
+          <path data-river-done />
+        </svg>
+        <i class="here" data-here></i>
+        <ol data-stops></ol>
+      </nav>
     </div>
 
-    <aside class="brief mono" aria-hidden="true">
-      <button class="bracket close" data-close-brief>CLOSE</button>
-      <div class="brief-scroll">
-        <p class="dim">////// BRIEF</p>
-        <h2>Shantanu Khoraskar</h2>
-        <p>
-          Product Designer II at Seismic (Hyderabad). Previously Highspot, Instinct Innovations (Mumbai),
-          Studio Vitamin D / Cling / Epsilon (Pune). Founder of Netnimbus. Builder of
-          <a href="https://searchquik.com" target="_blank" rel="noopener">SearchQuik</a>,
-          Figma plugins (Gridport), and Reapply.today.
-        </p>
-        <p>
-          The land is continuous. The river is the spine. At each confluence you enter a chapter-world —
-          Nanded, Pune, Mumbai, Hyderabad. Inside each world, personal and work are docks, not separate rivers.
-        </p>
-        <p class="dim">/// CHAPTERS — VERIFIED</p>
-        <ol class="story">
-          <li>
-            <b>01 Nanded</b> Hometown. Yeshwant Mahavidyalaya (12th Science, 2017–2019). First marks before the leave.
-          </li>
-          <li>
-            <b>02 Pune</b> BTech Mechanical, VIIT (2019–2023). MESA-VIT · Epsilon · Cling · Studio Vitamin D —
-            UI, visual, e-learning, CRM, design systems.
-          </li>
-          <li>
-            <b>03 Mumbai</b> UX at Instinct Innovations (2024–2025). Tiny Command — Forms, Workflows, Tables.
-            AI prototyping. 15+ features, 500+ testers. Mentored a design pod.
-          </li>
-          <li>
-            <b>04 Hyderabad</b> Product Designer II — Highspot → Seismic merger. Content Management &amp; Analytics,
-            AI content→audio/podcasts, Salesforce / Teams / Outlook / Gmail, Global Design System.
-          </li>
-          <li>
-            <b>05 Ocean</b>
-            <a href="https://searchquik.com" target="_blank" rel="noopener">SearchQuik</a>
-            — Windows file search by content (Alt+Space, PDFs/Word/scans, private on-device).
-            <a href="https://www.figma.com/community/plugin/1489508426508558453/gridport" target="_blank" rel="noopener">Gridport</a>
-            Figma plugin (CSV → Figma). Reapply.today · Netnimbus.
-          </li>
-        </ol>
-        <p class="dim">/// PRODUCTS &amp; PLUGINS</p>
-        <ol class="story">
-          <li>
-            <b>SearchQuik</b> Find files by what’s inside them. Apps, clipboard, calculator in one bar.
-            searchquik.com · Microsoft Store.
-          </li>
-          <li>
-            <b>Gridport</b> Figma Community — import CSV into Figma for data-heavy design work.
-          </li>
-          <li>
-            <b>Reapply.today</b> AI personalized job emails + ATS resumes.
-          </li>
-          <li>
-            <b>Netnimbus</b> Founder &amp; CEO — AI data licensing.
-          </li>
-        </ol>
-        <p class="dim">/// LINKS</p>
-        <p class="story-links">
-          <a href="https://searchquik.com" target="_blank" rel="noopener">SearchQuik</a>
-          ·
-          <a href="https://www.figma.com/community/plugin/1489508426508558453/gridport" target="_blank" rel="noopener">Gridport</a>
-          ·
-          <a href="https://www.linkedin.com/in/shantanukhoraskar" target="_blank" rel="noopener">LinkedIn</a>
-          ·
-          <a href="https://dribbble.com/Shantanu_k" target="_blank" rel="noopener">Dribbble</a>
-          ·
-          <a href="https://reapply.today" target="_blank" rel="noopener">Reapply.today</a>
-          ·
-          <a href="https://netnimbus.in" target="_blank" rel="noopener">Netnimbus</a>
-        </p>
-      </div>
+    <section class="sheet" data-sheet data-scrolls aria-hidden="true" inert>
+      <button class="go back" data-leave>Back to the river</button>
+      <div data-sheet-body></div>
+    </section>
+
+    <aside class="about" data-about data-scrolls role="dialog" aria-modal="true" aria-label="About Shantanu" inert>
+      <button class="text-btn close" data-close-about>Close</button>
+      <h2>Shantanu Khoraskar</h2>
+      <p class="lead">
+        Product Designer II at Seismic, in Hyderabad. Previously at Highspot, Instinct Innovations in Mumbai, and Studio Vitamin D, Cling and Epsilon in Pune.
+        Founder of Netnimbus, and builder of SearchQuik, Gridport and Reapply.today.
+      </p>
+      <div data-about-body></div>
+      <h3>Elsewhere</h3>
+      <p class="links">
+        <a href="https://www.linkedin.com/in/shantanukhoraskar" target="_blank" rel="noopener">LinkedIn</a>
+        <a href="https://dribbble.com/Shantanu_k" target="_blank" rel="noopener">Dribbble</a>
+      </p>
     </aside>
 
-    <div class="loader mono">
-      <p class="dim">SHANTANU · RIVER OF LIFE</p>
-      <p class="load-text">Carving the riverbed</p>
-      <div class="enter">
-        <button class="bracket" data-enter="sound">ENTER WITH SOUND</button>
-        <button class="bracket" data-enter="quiet">ENTER QUIETLY</button>
+    <div class="loader" data-loader>
+      <div class="loader-in">
+        <p class="loader-name">Shantanu Khoraskar</p>
+        <svg viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true"><path data-load-line pathLength="1" /></svg>
+        <p class="loader-step" data-load-text role="status">Finding the spring</p>
+        <div class="begin">
+          <button class="go" data-begin="sound">Begin with sound</button>
+          <button class="text-btn" data-begin="quiet">Begin quietly</button>
+        </div>
       </div>
     </div>
 
+    <noscript><p class="nojs">This site draws a river in 3D and needs JavaScript. You can reach Shantanu on <a href="https://www.linkedin.com/in/shantanukhoraskar">LinkedIn</a>.</p></noscript>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

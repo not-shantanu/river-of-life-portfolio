@@ -20,27 +20,39 @@ export function createRiverScroll() {
   window.addEventListener(
     'wheel',
     (e) => {
+      if (e.target.closest?.('[data-scrolls]')) return;
       e.preventDefault();
-      push(e.deltaY * 0.00006 * (e.deltaMode === 1 ? 30 : 1));
+      push(e.deltaY * 0.00008 * (e.deltaMode === 1 ? 30 : 1));
     },
     { passive: false },
   );
 
   let touchY = null;
+  let fling = 0;
   window.addEventListener('touchstart', (e) => (touchY = e.touches[0].clientY), { passive: true });
   window.addEventListener(
     'touchmove',
     (e) => {
-      if (touchY === null) return;
+      if (touchY === null || e.target.closest?.('[data-scrolls]')) return;
       const y = e.touches[0].clientY;
-      push((touchY - y) * 0.00018);
+      const d = (touchY - y) * 0.00026;
+      push(d);
+      fling = fling * 0.6 + d * 0.4;
       touchY = y;
     },
     { passive: true },
   );
-  window.addEventListener('touchend', () => (touchY = null));
+  window.addEventListener('touchend', () => {
+    touchY = null;
+    // Let go mid-swipe and the boat keeps gliding.
+    push(fling * 9);
+    fling = 0;
+  });
 
   window.addEventListener('keydown', (e) => {
+    if (e.target.closest?.('button, a, input')) {
+      if (e.key === ' ' || e.key === 'Enter') return;
+    }
     if (['ArrowDown', 'PageDown', ' '].includes(e.key)) push(0.012);
     if (['ArrowUp', 'PageUp'].includes(e.key)) push(-0.012);
   });

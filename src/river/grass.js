@@ -1,141 +1,139 @@
 import * as THREE from 'three';
-import { noise } from '../lib/noise.js';
 import { rng } from '../lib/jsnoise.js';
 import { heightGLSL, paletteGLSL } from './land.js';
 import { groundColorGLSL } from './terrain.js';
 
-// A patch of blades that tiles itself around a moving centre, so the whole land reads as
-// grass while only one patch is ever drawn. Height, colour and growth come from the shared
-// height field and palette.
-export function createGrass(shared, { count = 180000, size = 76 } = {}) {
-  // More vertical segments = smoother blade silhouette.
-  const ys = [0, 0.18, 0.36, 0.54, 0.72, 0.88];
+/**
+ * Two rings of tufts that wrap around a point ahead of the camera: fine ones close by, broader ones
+ * further out. Height, colour and growth are read from the same maps as the ground, so nothing is
+ * stored per blade and the outer edge dissolves into the terrain. By the water it grows into reeds.
+ */
+function ring(shared, { count, size, blades, scale, inner, seed }) {
+  const random = rng(seed);
   const pos = [];
-  for (const y of ys) {
-    const w = 1 - y * 0.85;
-    pos.push(-w / 2, y, 0, w / 2, y, 0);
-  }
-  pos.push(0, 1, 0);
+  const side = [];
   const index = [];
-  for (let s = 0; s < ys.length - 1; s++) {
-    const a = s * 2;
-    index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  for (let b = 0; b < blades; b++) {
+    const a = random() * Math.PI * 2;
+    const r = Math.sqrt(random()) * 0.16 * scale;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    const yaw = random() * Math.PI * 2;
+    const tall = 0.65 + random() * 0.5;
+    const lean = 0.25 + random() * 0.55;
+    const i0 = pos.length / 3;
+    // xy holds the root, z the height along the blade; `side` holds width direction, height and lean.
+    for (const [w, y] of [[-1, 0], [1, 0], [-0.75, 0.5], [0.75, 0.5], [0, 1]]) {
+      pos.push(x, y, z);
+      side.push(Math.cos(yaw) * w, Math.sin(yaw) * w, tall, lean);
+    }
+    index.push(i0, i0 + 1, i0 + 2, i0 + 1, i0 + 3, i0 + 2, i0 + 2, i0 + 3, i0 + 4);
   }
-  const tip = ys.length * 2;
-  index.push(tip - 2, tip - 1, tip);
-
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute('aSide', new THREE.Float32BufferAttribute(side, 4));
   g.setIndex(index);
-
-  const random = rng(42);
-  const offsets = new Float32Array(count * 2);
-  const rand = new Float32Array(count * 4);
-  const side = Math.ceil(Math.sqrt(count));
-  const cell = size / side;
-  for (let k = 0; k < count; k++) {
-    offsets[k * 2] = ((k % side) + random()) * cell;
-    offsets[k * 2 + 1] = (Math.floor(k / side) + random()) * cell;
-    for (let c = 0; c < 4; c++) rand[k * 4 + c] = random();
+  const n = Math.ceil(Math.sqrt(count));
+  const data = new Float32Array(n * n * 4);
+  for (let k = 0; k < n * n; k++) {
+    data[k * 4] = ((k % n) + random()) * (size / n);
+    data[k * 4 + 1] = (Math.floor(k / n) + random()) * (size / n);
+    data[k * 4 + 2] = random();
+    data[k * 4 + 3] = random();
   }
-  g.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offsets, 2));
-  g.setAttribute('aRand', new THREE.InstancedBufferAttribute(rand, 4));
-  g.instanceCount = count;
+  g.setAttribute('aTuft', new THREE.InstancedBufferAttribute(data, 4));
+  g.instanceCount = n * n;
 
-  const uniforms = { uCenter: { value: new THREE.Vector2() }, uSize: { value: size } };
-  const material = new THREE.MeshStandardMaterial({
-    side: THREE.DoubleSide,
-    roughness: 0.9,
-    metalness: 0.0,
-    envMapIntensity: 0.15,
-  });
+  const uniforms = { uCenter: { value: new THREE.Vector2() }, uSize: { value: size }, uInner: { value: inner }, uScale: { value: scale } };
+  const material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.75, metalness: 0 });
   material.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uniforms, {
-      uHeight: shared.uHeight,
-      uHeightBounds: shared.uHeightBounds,
-      uPalette: shared.uPalette,
-      uLen: shared.uLen,
-      uTime: shared.uTime,
-      uSunColor: shared.uSunColor,
-      uSunDir: shared.uSunDir,
-    });
+    Object.assign(s.uniforms, shared, uniforms);
     s.vertexShader = s.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
         uniform vec2 uCenter;
-        uniform float uSize;
-        uniform float uTime;
-        attribute vec2 aOffset;
-        attribute vec4 aRand;
-        varying vec3 vGrass;
+        uniform float uSize, uTime, uInner, uScale;
+        attribute vec4 aSide;
+        attribute vec4 aTuft;
+        varying vec3 vBlade;
         varying float vTip;
-        varying vec3 vWorld;
-        ${noise}
+        varying float vShade;
         ${heightGLSL}
         ${paletteGLSL}
         ${groundColorGLSL}`,
       )
       .replace(
         '#include <beginnormal_vertex>',
-        `vec2 w = aOffset + uSize * floor((uCenter - aOffset) / uSize + 0.5);
-        float h = landHeight(w);
+        `vec2 w = aTuft.xy + uSize * floor((uCenter - aTuft.xy) / uSize + 0.5);
+        float ground = landHeight(w);
         float hx = landHeight(w + vec2(1.0, 0.0)) - landHeight(w - vec2(1.0, 0.0));
         float hz = landHeight(w + vec2(0.0, 1.0)) - landHeight(w - vec2(0.0, 1.0));
+        vec4 T = turf(w, ground);
+        vec4 S = landShade(w);
+        vec2 wild = vec2(nz(w * 0.031 + 0.2).g, nz(w * 0.011 + 0.6).r);
         float slope = length(vec2(hx, hz)) * 0.5;
-        float clump = snoise(vec3(w * 0.085, 0.0));
-        // Only on grass, never on sand or the river bank.
-        float grow = smoothstep(1.35, 2.2, h)
-          * (1.0 - smoothstep(0.28, 0.55, slope))
-          * smoothstep(-0.2, 0.35, clump)
-          * (1.0 - smoothstep(12.0, 18.0, h));
-        grow *= 1.0 - smoothstep(uSize * 0.28, uSize * 0.48, length(w - uCenter));
-        float tall = 0.08 + aRand.y * 0.1;
-        float H = tall * grow;
-        vec3 objectNormal = normalize(vec3(hx * -0.5, 1.0, hz * -0.5));`,
+        float reed = smoothstep(0.62, 0.74, wild.y) * smoothstep(0.12, 0.3, ground) * (1.0 - smoothstep(0.75, 1.15, ground)) * smoothstep(80.0, 940.0, 1000.0 + w.y);
+        float grow = max(smoothstep(0.35, 0.75, T.a), reed) * (1.0 - smoothstep(0.55, 0.8, slope)) * (1.0 - S.b) * (1.0 - S.g * 0.65);
+        float edge = length(w - uCenter) / (uSize * 0.5);
+        grow *= 1.0 - smoothstep(0.72, 0.98, edge + (aTuft.z - 0.5) * 0.3);
+        float camD = distance(w, cameraPosition.xz);
+        grow *= smoothstep(uInner - 6.0, uInner + 4.0, camD + aTuft.w * 5.0 + 1.0);
+        float H = mix(0.16, 0.52, wild.x * wild.x) * (0.7 + 0.6 * aTuft.w) * mix(1.0, 1.25, step(1.5, uScale));
+        H = mix(H, 1.05 + aTuft.w * 0.75, reed) * smoothstep(0.0, 0.5, grow);
+        vec3 objectNormal = normalize(vec3(-hx * 0.5 + aSide.y * 0.35, 1.0, -hz * 0.5 - aSide.x * 0.35));`,
       )
       .replace(
         '#include <begin_vertex>',
-        `vec3 transformed = position;
-        float yy = position.y;
-        transformed.x *= 0.22 * (0.8 + aRand.w * 0.4);
-        transformed.y *= H;
-        transformed.z += (aRand.z - 0.35) * yy * yy * H * 0.6;
-        float a = aRand.x * 6.2831;
-        transformed.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * transformed.xz;
-        float gust = snoise(vec3(w * 0.045 - uTime * vec2(0.32, 0.1), uTime * 0.12));
-        float bend = (0.22 + 0.5 * max(gust, -0.2)) * yy * yy * H;
-        transformed.xz += normalize(vec2(0.55, 0.85)) * bend;
-        transformed.xz += vec2(sin(uTime * 2.6 + aRand.x * 30.0), cos(uTime * 2.2 + aRand.y * 20.0)) * 0.025 * yy * H;
-        transformed.y -= bend * 0.35 * yy;
-        transformed += vec3(w.x, h - 0.02, w.y);
-        vGrass = groundColor(w, h, slope) * (0.82 + 0.36 * aRand.w);
-        vTip = yy;
-        vWorld = transformed;`,
+        `float a = aTuft.z * 6.2831853;
+        mat2 turn = mat2(cos(a), -sin(a), sin(a), cos(a));
+        float y = position.y;
+        float wide = mix(0.011, 0.017, reed) * uScale * (0.8 + 0.5 * aTuft.w) + camD * 0.00042;
+        vec2 root = turn * position.xz;
+        vec2 across = turn * aSide.xy;
+        vec2 fwd = vec2(-across.y, across.x);
+        float tall = H * aSide.z;
+        float gust = nz(w * 0.012 - uTime * vec2(0.021, 0.034)).r;
+        vec2 wind = vec2(0.45, 0.89) * (gust * gust * 0.75 + 0.05 * sin(uTime * 3.1 + a * 5.0 + w.x)) ;
+        vec2 bend = (fwd * sign(aSide.x + 0.001) * aSide.w * 0.45 + wind) * y * y * tall;
+        vec3 transformed = vec3(w.x + root.x + bend.x, ground - 0.03 + tall * y * (1.0 - 0.18 * dot(bend, bend) / max(tall * tall, 0.01)), w.y + root.y + bend.y);
+        transformed.xz += across * wide * step(0.01, H);
+        vec3 tipC = mix(T.rgb * vec3(1.3, 1.22, 0.95), pal(2.0, w.y) * 1.25, smoothstep(0.45, 1.0, aTuft.w) * 0.6);
+        vec3 rootC = T.rgb * 0.62;
+        if (reed > 0.4) { tipC = mix(vec3(0.15, 0.19, 0.055), vec3(0.36, 0.3, 0.14), aTuft.w * aTuft.w); rootC = vec3(0.075, 0.1, 0.032); }
+        vBlade = mix(rootC, tipC, y * (1.0 - 0.25 * step(1.5, uScale)));
+        vTip = y;
+        vShade = S.r;`,
       );
     s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vBlade;\nvarying float vTip;\nvarying float vShade;\nuniform vec3 uSunColor;\nuniform vec3 uSunDir;')
+      .replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4(vBlade, opacity);')
+      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;')
       .replace(
-        '#include <common>',
-        '#include <common>\nvarying vec3 vGrass;\nvarying float vTip;\nvarying vec3 vWorld;\nuniform vec3 uSunColor;\nuniform vec3 uSunDir;',
-      )
-      .replace(
-        'vec4 diffuseColor = vec4( diffuse, opacity );',
-        `vec3 gcol = vGrass * mix(0.92, 1.05, vTip);
-        vec4 diffuseColor = vec4(gcol, opacity);`,
-      )
-      .replace(
-        '#include <opaque_fragment>',
-        `vec3 toCam = normalize(cameraPosition - vWorld);
-        float back = pow(max(dot(-toCam, uSunDir), 0.0), 5.0) * vTip;
-        outgoingLight += vGrass * uSunColor * back * 0.08;
-        #include <opaque_fragment>`,
+        '#include <aomap_fragment>',
+        `// Thin blades glow when the sun is behind them, and the thicket is dark at its feet.
+        vec3 sunV = (viewMatrix * vec4(uSunDir, 0.0)).xyz;
+        float back = pow(max(dot(-normalize(vViewPosition), sunV), 0.0), 3.0);
+        reflectedLight.directDiffuse *= 1.0 + back * 1.6 * vTip;
+        reflectedLight.directSpecular *= 0.25;
+        reflectedLight.indirectSpecular *= 0.3;
+        reflectedLight.indirectDiffuse *= vShade * mix(0.5, 1.25, vTip);`,
       );
   };
-
   const mesh = new THREE.Mesh(g, material);
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;
-  mesh.update = (cx, cz) => uniforms.uCenter.value.set(cx, cz);
+  // Everything behind the lens is wasted, so the patch sits mostly in front of it.
+  mesh.userData.update = (x, z) => uniforms.uCenter.value.set(x, z - size * 0.36);
   return mesh;
+}
+
+export function createGrass(shared, density) {
+  const group = new THREE.Group();
+  const near = ring(shared, { count: 52000 * density, size: 62, blades: 6, scale: 1, inner: 0, seed: 42 });
+  const far = ring(shared, { count: 46000 * density, size: 170, blades: 5, scale: 2.6, inner: 40, seed: 43 });
+  group.add(near, far);
+  group.userData.update = (x, z) => group.children.forEach((m) => m.userData.update(x, z));
+  return group;
 }

@@ -14,9 +14,9 @@ const fragmentShader = /* glsl */ `
   uniform sampler2D tB;
   uniform float uProgress;
   uniform float uTime;
-  uniform float uToneA;
-  uniform float uToneB;
-  uniform float uExposureA;
+  uniform sampler2D tBloom;
+  uniform sampler2D tRays;
+  uniform vec3 uExposureA;
   uniform vec2 uRes;
   varying vec2 vUv;
   ${noise}
@@ -24,9 +24,6 @@ const fragmentShader = /* glsl */ `
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   vec2 rot(vec2 p, float a) { float s = sin(a), k = cos(a); return mat2(k, s, -s, k) * p; }
   vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
-  // Always soft ACES — matches renderer ACESFilmic for Blender-like grade.
-  vec3 tone(vec3 c, float mode) { return aces(c * (mode > 0.5 ? 0.9 : 1.05)); }
-
   // Blender / Filament AgX (same constants as three.js), inputs and outputs in linear sRGB.
   vec3 agxContrast(vec3 x) {
     vec3 x2 = x * x;
@@ -51,36 +48,30 @@ const fragmentShader = /* glsl */ `
     return clamp(toSRGB * color, 0.0, 1.0);
   }
 
-  // River grade: AgX with a painterly push — richer colour, cool shadows, warm highlights.
-  vec3 toneRiver(vec3 c) {
+  vec3 grade(vec3 c) {
     vec3 col = agx(c * uExposureA);
     float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-    col = mix(vec3(l), col, 1.22);
-    col *= mix(vec3(0.94, 0.98, 1.06), vec3(1.05, 1.0, 0.93), smoothstep(0.08, 0.75, l));
-    col = mix(col, col * col * (3.0 - 2.0 * col), 0.18);
+    col = mix(vec3(l), col, 1.34);
+    // Gentle contrast and a little warmth in the lights, cool in the shade.
+    col = mix(col, col * col * (3.0 - 2.0 * col), 0.62);
+    col *= mix(vec3(0.97, 0.99, 1.04), vec3(1.03, 1.0, 0.965), smoothstep(0.1, 0.7, l));
     return clamp(col, 0.0, 1.0);
   }
-
-  // Five taps weighted across the spectrum so the split reads as a rainbow fringe, not RGB ghosts.
-  vec3 spectral(sampler2D t, vec2 uv, vec2 off) {
-    vec3 c = texture2D(t, uv - 2.0 * off).rgb * vec3(1.0, 0.0, 0.0)
-           + texture2D(t, uv - off).rgb * vec3(0.5, 0.5, 0.0)
-           + texture2D(t, uv).rgb * vec3(0.0, 1.0, 0.0)
-           + texture2D(t, uv + off).rgb * vec3(0.0, 0.5, 0.5)
-           + texture2D(t, uv + 2.0 * off).rgb * vec3(0.0, 0.0, 1.0);
-    return c / vec3(1.5, 2.0, 1.5);
+  vec3 river(vec2 uv) {
+    vec3 c = texture2D(tA, uv).rgb;
+    c = mix(c, texture2D(tBloom, uv).rgb, 0.085);
+    c += texture2D(tRays, uv).rgb * 0.085;
+    return grade(c);
   }
 
   void main() {
     vec2 uv = vUv;
     vec2 asp = vec2(uRes.x / uRes.y, 1.0);
     vec2 c = uv - 0.5;
-    // Tiny fringe only — Blender/Three.js look is soft, not heavy CA.
-    vec2 edgeCA = c * 0.0016 * dot(c * asp, c * asp);
     vec3 col;
 
     if (uProgress <= 0.0) {
-      col = toneRiver(spectral(tA, uv, edgeCA));
+      col = river(uv);
     } else {
       // Portal: a ring opens at the centre, the river swirls into it and the world shows through.
       float e = uProgress;
@@ -98,32 +89,20 @@ const fragmentShader = /* glsl */ `
       float inside = clamp(-d / max(R, 1e-3), 0.0, 1.0);
       vec2 pb = rot(p, -(1.0 - e) * 1.2 * (1.0 - inside)) * mix(0.55, 1.0, open);
 
-      vec3 a = toneRiver(spectral(tA, pa / asp + 0.5, edgeCA));
-      vec3 b = tone(spectral(tB, pb / asp + 0.5, edgeCA), uToneB);
+      vec3 a = river(pa / asp + 0.5);
+      vec3 b = aces(texture2D(tB, pb / asp + 0.5).rgb * 1.05);
       float m = smoothstep(0.006, -0.006, d);
       col = mix(a, b, m);
       col *= 1.0 - (1.0 - m) * 0.3 * mid * smoothstep(0.05, 0.9, d);
 
-      float rimOn = smoothstep(0.0, 0.06, e) * (1.0 - smoothstep(0.82, 1.0, e));
-      float swirl = 0.5 + 0.5 * sin(ang * 9.0 - r * 26.0 + uTime * 7.0);
-      float ring = exp(-abs(d) * 70.0) * (0.75 + 0.5 * swirl) + exp(-abs(d) * 16.0) * 0.35;
-      vec3 rimCol = mix(vec3(1.0, 0.78, 0.42), vec3(0.62, 0.48, 1.0), 0.5 + 0.5 * sin(ang * 2.0 + uTime * 1.5));
-      col += rimCol * ring * rimOn * 1.2;
-
-      vec2 cell = floor(vec2(ang / 6.2831 * 90.0 + uTime * 4.0, (r + uTime * 0.25) * 60.0));
-      float spark = step(0.985, hash(cell)) * exp(-max(d, 0.0) * 10.0) * step(0.0, d);
-      col += vec3(1.0, 0.9, 0.7) * spark * rimOn;
+      // The edge of the opening catches light like the rim of a drop of water.
+      float rimOn = smoothstep(0.0, 0.08, e) * (1.0 - smoothstep(0.8, 1.0, e));
+      col += vec3(1.0, 0.92, 0.78) * (exp(-abs(d) * 90.0) * 0.5 + exp(-abs(d) * 14.0) * 0.12) * rimOn;
     }
 
-    // Soft cinematic grade + bloom (Three.js / Blender ref look).
-    float vig = smoothstep(1.5, 0.5, length(c * vec2(1.02, 0.88)) * 1.05);
-    col *= mix(0.96, 1.0, vig);
-
-    // UnrealBloom already ran — only a whisper of film grain (Awwwards Pass 5).
-    float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    col = mix(vec3(luma), col, 1.03);
-    col = (col - 0.5) * 1.02 + 0.5;
-    col += (hash(uv * uRes + fract(uTime) * 100.0) - 0.5) * 0.008;
+    col *= 1.0 - 0.16 * smoothstep(0.45, 1.1, length(c * vec2(1.05, 0.95)));
+    // Dither in display space: invisible, but it keeps the sky gradient from banding.
+    col += (hash(uv * uRes + fract(uTime) * 100.0) - 0.5) / 255.0 * sqrt(max(col, 0.02));
     gl_FragColor = vec4(col, 1.0);
     #include <colorspace_fragment>
   }
@@ -135,9 +114,9 @@ export function createCompositor() {
     tB: { value: null },
     uProgress: { value: 0 },
     uTime: { value: 0 },
-    uToneA: { value: 1 },
-    uToneB: { value: 0 },
-    uExposureA: { value: 1 },
+    tBloom: { value: null },
+    tRays: { value: null },
+    uExposureA: { value: new THREE.Vector3(1, 1, 1) },
     uRes: { value: new THREE.Vector2(1, 1) },
   };
   const material = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, depthTest: false, depthWrite: false });
