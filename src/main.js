@@ -13,7 +13,7 @@ import { createAudio } from './core/audio.js';
 import { detectQuality } from './core/quality.js';
 import { CHAPTERS } from './river/story.js';
 import { createHub } from './worlds/hub.js';
-import { drawRiver, stopFor, fillAbout, sheetFor, fillProducts, insideOf } from './ui.js';
+import { drawRiver, stopFor, fillAbout, sheetFor, fillProducts, insideOf, detailFor } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -45,9 +45,21 @@ if (renderer)
 function readOnly() {
   body.classList.add('no-gl');
   body.classList.remove('is-loading');
-  $('[data-about]').inert = false;
+  const about = $('[data-about]');
+  about.inert = false;
+  about.setAttribute('role', 'main');
+  about.removeAttribute('aria-modal');
+  $('#about-title').setAttribute('aria-level', '1');
   $('[data-ui]').inert = true;
+  $('[data-sheet]').inert = true;
 }
+
+// Always a way out of the loader: the same story as a page of text.
+$('[data-read]').addEventListener('click', () => {
+  readOnly();
+  $('#about-title').setAttribute('tabindex', '-1');
+  $('#about-title').focus();
+});
 
 async function start(renderer) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -106,6 +118,7 @@ async function start(renderer) {
   const hub = await createHub(renderer, quality, step);
 
   let quiet = 0;
+  let ratioNext = 0;
   // The study is one still room, so it can afford sharper pixels than the river.
   const roomDpr = () => Math.max(dpr, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((quality.pixels * 1.3) / (width * height))));
   function canvas(ratio) {
@@ -216,10 +229,16 @@ async function start(renderer) {
     $('[data-ui]').inert = true;
     body.classList.add('in-world');
     sheetBody.replaceChildren(sheetFor(ch));
+    sheet.setAttribute('aria-label', ch.title);
     sheet.scrollTop = 0;
-    canvas(roomDpr());
+    ratioNext = roomDpr();
     hub.doorway(ch, compositor.uniforms.uCentre.value);
     study.playIntro(ch, paused);
+    // Look at something on the desk and the page beside it opens to match.
+    study.onFocus = (id) => {
+      sheetBody.replaceChildren(id ? detailFor(id, (to) => leaveWorld(() => travel(stopFor(to)))) : sheetFor(ch));
+      sheet.scrollTop = 0;
+    };
     body.classList.add('naming');
     setTimeout(() => body.classList.remove('naming'), 6500);
     gsap.killTweensOf(portal);
@@ -244,7 +263,8 @@ async function start(renderer) {
       ease: 'power2.inOut',
       onComplete() {
         mode = 'river';
-        canvas(dpr);
+        // Applied just before the next frame is drawn: resizing clears the canvas.
+        ratioNext = dpr;
         quiet = 0;
         scroll.locked = !entered || aboutOpen();
         $('[data-ui]').inert = aboutOpen();
@@ -291,6 +311,7 @@ async function start(renderer) {
         $('[data-ch-years]').textContent = ch.when;
         $('[data-ch-line]').textContent = ch.line;
         enterBtn.hidden = !ch.enterable;
+        if (!entering) enterBtn.textContent = 'Step inside';
         $('[data-ch-inside]').textContent = insideOf(ch);
         $('[data-ch-contact]').hidden = ch.enterable;
         card.classList.toggle('sea', !ch.enterable);
@@ -302,13 +323,19 @@ async function start(renderer) {
     );
   }
   /** Short hops are sailed. Long ones slip through a bank of mist instead of racing past everything. */
+  const mist = compositor.uniforms.uMist;
+  // Any new wish, a tap or a scroll, calls off a crossing that is still under way.
+  function clearMist() {
+    gsap.killTweensOf(mist);
+    if (mist.value > 0) gsap.to(mist, { value: 0, duration: 0.6 });
+  }
+  scroll.onInput = () => mist.value > 0 && clearMist();
   function travel(to) {
     const far = to - scroll.p;
-    if (calm) return scroll.jump(to), hub.snap();
-    if (Math.abs(far) < 0.3) return scroll.goTo(to, Math.min(6, Math.max(2, Math.abs(far) * 19)));
-    const mist = compositor.uniforms.uMist;
+    clearMist();
+    if (calm || paused) return scroll.jump(to), hub.snap();
+    if (Math.abs(far) < 0.3) return scroll.goTo(to, Math.min(7.5, Math.max(2.2, Math.abs(far) * 28)));
     const way = Math.sign(far);
-    gsap.killTweensOf(mist);
     scroll.goTo(scroll.p + way * 0.03, 1.2, 'power1.in');
     gsap.to(mist, {
       value: 1,
@@ -365,11 +392,12 @@ async function start(renderer) {
       if (fps < perf.before * 1.06) {
         want = Math.min(maxDpr, want / 0.84);
         perf.pixels = false;
+        hub.pipe.simplify();
         resize();
       }
       perf.before = 0;
     }
-    perf.slow = fps < 45 ? perf.slow + 1 : 0;
+    perf.slow = fps < 50 ? perf.slow + 1 : 0;
     perf.fast = fps > 57 ? perf.fast + 1 : 0;
     if (perf.slow >= 2) {
       perf.slow = 0;
@@ -428,15 +456,17 @@ async function start(renderer) {
       const past = scroll.p > stopFor(CHAPTERS[0]) * 0.65;
       opening.style.opacity = entered && !past ? 1 : 0;
       showChapter(entered && past ? hub.activeChapter : null);
-      river.progress(scroll.p, hub.activeChapter);
+      river.progress(scroll.p, past ? hub.activeChapter : null);
       audio.setPlace(scroll.p);
     }
     audio.setEnergy(Math.abs(scroll.vel), inWorld);
   }
   function frame(now) {
     requestAnimationFrame(frame);
-    if (lost) return;
+    if (lost || body.classList.contains('no-gl')) return;
     const dt = Math.min((now - last) / 1000, 0.05);
+    if (ratioNext) canvas(ratioNext);
+    ratioNext = 0;
     // Before drawing: a resize clears the canvas, and must never be what the visitor sees.
     adapt((now - last) / 1000);
     last = now;

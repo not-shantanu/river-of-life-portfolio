@@ -33,6 +33,7 @@ export function createPipeline(renderer, camera, quality, sky) {
     new THREE.ShaderMaterial({ uniforms, vertexShader: vert, fragmentShader, depthTest: false, depthWrite: false, ...extra });
   const hdr = (opts) => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, ...opts });
 
+  const aoUniform = { value: quality.ao ? 1 : 0 };
   const land = hdr({ depthBuffer: true, samples: quality.msaa });
   land.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
   const frame = hdr();
@@ -98,7 +99,7 @@ export function createPipeline(renderer, camera, quality, sky) {
     }`,
   );
   const combine = mat(
-    { tLand: { value: land.texture }, tAo: { value: aoRT[1].texture }, uAo: { value: quality.ao ? 1 : 0 } },
+    { tLand: { value: land.texture }, tAo: { value: aoRT[1].texture }, uAo: aoUniform },
     /* glsl */ `
     varying vec2 vUv;
     uniform sampler2D tLand;
@@ -170,7 +171,13 @@ export function createPipeline(renderer, camera, quality, sky) {
   const sun = new THREE.Vector3();
   const setT = (m, rt) => m.uniforms.uT.value.set(1 / rt.width, 1 / rt.height);
 
+  let plain = false;
   return {
+    /** For devices that stay slow: no contact shading or light shafts, everything else as before. */
+    simplify() {
+      plain = true;
+      aoUniform.value = 0;
+    },
     land,
     frame,
     view,
@@ -197,7 +204,7 @@ export function createPipeline(renderer, camera, quality, sky) {
       renderer.autoClear = true;
       renderer.render(scene, camera);
       renderer.autoClear = false;
-      if (quality.ao) {
+      if (quality.ao && !plain) {
         pass(aoMat, aoRT[0]);
         aoBlur.uniforms.tAo.value = aoRT[0].texture;
         pass(aoBlur, aoRT[1]);
@@ -218,7 +225,7 @@ export function createPipeline(renderer, camera, quality, sky) {
       sun.copy(sky.uniforms.uSunDir.value).multiplyScalar(1000).add(camera.position).project(camera);
       const facing = sky.uniforms.uSunDir.value.dot(camera.getWorldDirection(raysMat.dir ??= new THREE.Vector3()));
       const off = Math.max(Math.abs(sun.x), Math.abs(sun.y));
-      const strength = facing > 0 && quality.rays ? 1 - THREE.MathUtils.smoothstep(off, 0.9, 2.2) : 0;
+      const strength = facing > 0 && quality.rays && !plain ? 1 - THREE.MathUtils.smoothstep(off, 0.9, 2.2) : 0;
       raysMat.uniforms.uSun.value.set(sun.x * 0.5 + 0.5, sun.y * 0.5 + 0.5, strength);
       if (strength > 0) pass(raysMat, rays);
       else {

@@ -47,6 +47,7 @@ export function masonryMaterial(color, { roughness = 0.88, streaks = 1, course =
         float grit = masonNoise(vMason * 9.0);
         float streak = masonFbm(vec3(vMason.x * 2.2, vMason.y * 0.09, vMason.z * 2.2));
         float vertical = 1.0 - abs(vMasonN.y);
+        float relief = 0.0;
         diffuseColor.rgb *= 0.8 + tone * 0.32 + grit * 0.1;
         // Broad patches where the wall was repaired, or has seen more sun or more rain.
         float patches = masonFbm(vMason * 0.11 + 3.7);
@@ -66,9 +67,26 @@ export function masonryMaterial(color, { roughness = 0.88, streaks = 1, course =
           float keep = vertical * (1.0 - smoothstep(0.18, 0.5, max(fw.x, fw.y)));
           diffuseColor.rgb *= 1.0 + (masonHash(vec3(floor(q), 5.0)) - 0.5) * 0.26 * keep * facing;
           diffuseColor.rgb *= 1.0 - line * uCourse.y * keep;
+          relief = (masonHash(vec3(floor(q), 5.0)) * 0.35 - line) * uCourse.x * 0.1 * keep;
         }
         // Ground damp and soot creep up the base.
         diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(0.0, 2.5, vMasonY - masonNoise(vMason * 0.6) * 1.5));`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        // Raised blocks, sunk joints and a rough face, so low sun rakes across the wall.
+        {
+          float high = relief + (grit * 0.012 + masonNoise(vMason * 3.1) * 0.03) * (1.0 - smoothstep(25.0, 80.0, length(vViewPosition)));
+          vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition);
+          vec3 r1 = cross(py, normal), r2 = cross(normal, px);
+          float det = dot(px, r1);
+          vec3 slopeN = sign(det) * (dFdx(high) * r1 + dFdy(high) * r2);
+          // Seen edge-on there is nothing to measure the slope with, so the face stays plain there.
+          float square = smoothstep(0.12, 0.45, dot(normal, normalize(vViewPosition)));
+          vec3 raised = normalize(max(abs(det), 1e-7) * normal - slopeN);
+          normal = normalize(mix(normal, raised, square * step(0.2, dot(raised, normal))));
+        }`,
       )
       .replace(
         '#include <roughnessmap_fragment>',

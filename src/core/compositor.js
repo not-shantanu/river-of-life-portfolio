@@ -56,7 +56,7 @@ const fragmentShader = /* glsl */ `
     float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col = mix(vec3(l), col, 1.34);
     // Gentle contrast and a little warmth in the lights, cool in the shade.
-    col = mix(col, col * col * (3.0 - 2.0 * col), 0.56);
+    col = mix(col, col * col * (3.0 - 2.0 * col), 0.48);
     col *= mix(vec3(0.97, 0.99, 1.04), vec3(1.02, 1.0, 0.985), smoothstep(0.1, 0.7, l));
     // Sunlit cloud, plaster and foam reach a clean white instead of cream.
     col += (1.0 - col) * smoothstep(0.5, 0.95, l) * 0.34;
@@ -71,7 +71,7 @@ const fragmentShader = /* glsl */ `
 
   // The study goes through the same film look as the river, so stepping inside never shifts colour.
   vec3 room(vec2 uv) {
-    vec3 c = agx(texture2D(tB, uv).rgb * vec3(1.42, 1.38, 1.34));
+    vec3 c = agx(texture2D(tB, uv).rgb * vec3(1.8, 1.77, 1.72));
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = mix(vec3(l), c, 1.16);
     return clamp(mix(c, c * c * (3.0 - 2.0 * c), 0.46), 0.0, 1.0);

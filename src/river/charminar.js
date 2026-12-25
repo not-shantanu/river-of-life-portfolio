@@ -51,7 +51,7 @@ export function createCharminar() {
   const stone = masonryMaterial('#cdb894', { course: 0.8, joint: 0.13 });
   const light = masonryMaterial('#e2d3b4', { streaks: 0.6 });
   const shade = masonryMaterial('#a8946f');
-  const deep = new THREE.MeshStandardMaterial({ color: '#3a3128', roughness: 1 });
+  const deep = new THREE.MeshStandardMaterial({ color: '#54463a', roughness: 1 });
   const brass = new THREE.MeshStandardMaterial({ color: '#a88a4e', roughness: 0.4, metalness: 0.6 });
   const dial = new THREE.MeshStandardMaterial({ color: '#efe9da', roughness: 0.5 });
 

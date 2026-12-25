@@ -72,7 +72,7 @@ export function createLandmarks() {
       const box = new THREE.Box3().setFromObject(buildings);
       // The bank falls away towards the water, so drop the base to the lowest ground under it.
       const ground = groundUnder(buildings, box.min.y + 0.3);
-      const sink = THREE.MathUtils.clamp(box.min.y - ground + 0.15, 0, 1.5);
+      const sink = THREE.MathUtils.clamp(box.min.y - ground + 0.35, 0, 1.8);
       buildings.position.y -= sink;
       box.min.y -= sink;
       box.max.y -= sink;

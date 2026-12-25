@@ -367,8 +367,10 @@ export function createStudy(renderer, labels, quality) {
   /* Materials */
   const plaster = new THREE.MeshStandardMaterial({ color: '#efe5d4', roughness: 0.96, map: noiseTexture(renderer, [238, 230, 214], 10, 1) });
   const ceilingMat = new THREE.MeshStandardMaterial({ color: '#f4eee4', roughness: 0.98 });
-  const floorMat = new THREE.MeshStandardMaterial({ map: plankTexture(renderer), roughness: 0.62 });
-  const walnut = new THREE.MeshStandardMaterial({ map: walnutTexture(renderer), roughness: 0.48 });
+  const planks = plankTexture(renderer);
+  const floorMat = new THREE.MeshStandardMaterial({ map: planks, roughness: 0.6, bumpMap: planks, bumpScale: 1.4, roughnessMap: noiseTexture(renderer, [200, 200, 200], 90, 3) });
+  const grain = walnutTexture(renderer);
+  const walnut = new THREE.MeshStandardMaterial({ map: grain, roughness: 0.46, bumpMap: grain, bumpScale: 0.8 });
   const trim = new THREE.MeshStandardMaterial({ color: '#f7f3ea', roughness: 0.55 });
   const blackMetal = new THREE.MeshStandardMaterial({ color: '#1d1d1f', roughness: 0.42, metalness: 0.6 });
   const alu = new THREE.MeshStandardMaterial({ color: '#c9ccd0', roughness: 0.32, metalness: 0.85 });
@@ -427,6 +429,12 @@ export function createStudy(renderer, labels, quality) {
   rug.rotation.x = -Math.PI / 2;
   rug.position.set(0.2, 0.004, -1.15);
   room.add(rug);
+  // A rug has an edge and a weave.
+  rug.material.bumpMap = noiseTexture(renderer, [128, 128, 128], 150, 11, 128);
+  rug.material.bumpMap.repeat.set(9, 6);
+  rug.material.bumpScale = 1.2;
+  rug.position.y = 0.016;
+  at(rbox(2.4, 0.015, 1.6, new THREE.MeshStandardMaterial({ color: '#7d3022', roughness: 1 }), 0.004), 0.2, 0.0078, -1.15, room);
 
   // Soft contact shadows: painted, because nothing here moves.
   const smudge = canvasTexture(renderer, 128, 128, (c, w, h) => {
@@ -447,7 +455,7 @@ export function createStudy(renderer, labels, quality) {
   };
   ground(0.05, 0.007, -2.1, 2.1, 1.3, 0.62);
   ground(0.42, 0.008, -2.1, 0.75, 0.95, 0.6);
-  ground(0.95, 0.009, -1.2, 0.85, 0.85, 0.5);
+  ground(1.55, 0.009, -1.42, 0.85, 0.85, 0.5);
   ground(-0.08, DESK_TOP + 0.0008, -2.1, 0.46, 0.34, 0.5);
   ground(-0.56, DESK_TOP + 0.0009, -2.05, 0.4, 0.3, 0.5);
   ground(0.64, DESK_TOP + 0.0009, -2.26, 0.17, 0.17, 0.55);
@@ -499,7 +507,7 @@ export function createStudy(renderer, labels, quality) {
   at(box(0.4, 0.004, 0.003, blackMetal), 0.42, 0.45, -1.818, desk);
 
   const chair = new THREE.Group();
-  chair.position.set(1.75, 0, -1.5);
+  chair.position.set(1.55, 0, -1.42);
   chair.rotation.y = -0.65;
   scene.add(chair);
   at(rbox(0.46, 0.06, 0.46, fabric, 0.025), 0, 0.47, 0, chair);
@@ -549,7 +557,7 @@ export function createStudy(renderer, labels, quality) {
   sketchbook.add(pencil);
   pencil.add(new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.16, 6), new THREE.MeshStandardMaterial({ color: '#e8b53c', roughness: 0.5 })));
   at(new THREE.Mesh(new THREE.ConeGeometry(0.0055, 0.02, 12), new THREE.MeshStandardMaterial({ color: '#e3c9a0', roughness: 0.8 })), 0, 0.09, 0, pencil);
-  hotspot('sketchbook', 'Sketchbook', sketchbook, { pos: [0.4, 1.22, -1.62], look: [0.38, 0.77, -1.96] });
+  scene.add(sketchbook);
 
   // Résumé sheets.
   const resume = new THREE.Group();
@@ -683,19 +691,21 @@ export function createStudy(renderer, labels, quality) {
       p.setXYZ(k, u * w, len * (v - arch * v * v * 0.75), arch * len * v * v * 1.5 + Math.abs(u) * w * 0.45);
     }
     g.computeVertexNormals();
-    const blade = new THREE.Mesh(g, leaf);
+    const own = leaf.clone();
+    own.color.offsetHSL((plantRnd() - 0.5) * 0.03, (plantRnd() - 0.5) * 0.12, (plantRnd() - 0.35) * 0.11);
+    const blade = new THREE.Mesh(g, own);
     blade.position.y = 0.29;
     blade.rotation.y = i * 2.4 + plantRnd() * 0.5;
     plant.add(blade);
   }
 
   /* ---------- Light: sun through the window, soft room fill ---------- */
-  scene.add(new THREE.HemisphereLight('#dbe8f5', '#a07a58', 0.42));
+  scene.add(new THREE.HemisphereLight('#e4edf6', '#b08a66', 0.62));
   // Sun off the floor lights the underside of everything near it.
   const bounce = new THREE.PointLight('#ffdcb4', 0.9, 5, 1.4);
   bounce.position.set(-0.7, 1.25, -0.6);
   scene.add(bounce);
-  const sun = new THREE.DirectionalLight('#ffe2b8', 5.2);
+  const sun = new THREE.DirectionalLight('#ffe6c2', 7.2);
   sun.position.set(-7.5, 3.4, 0.4);
   sun.target.position.set(0, 0.8, -1.8);
   scene.add(sun, sun.target);
@@ -709,9 +719,9 @@ export function createStudy(renderer, labels, quality) {
   // Each city gets its own wall and its own hour, matching the river outside.
   const HOURS = {
     childhood: { wall: '#efe5d4', sun: [-7.5, 3.0, 0.9] },
-    pune: { wall: '#dfe3d2', sun: [-7.2, 4.2, 0.2] },
-    mumbai: { wall: '#d5e0e2', sun: [-7.0, 4.6, -0.5] },
-    hyderabad: { wall: '#efdcc6', sun: [-7.5, 3.5, -0.2] },
+    pune: { wall: '#dfe3d2', sun: [-7.3, 3.7, 0.6] },
+    mumbai: { wall: '#d5e0e2', sun: [-7.4, 3.4, 0.5] },
+    hyderabad: { wall: '#efdcc6', sun: [-7.5, 3.1, 0.4] },
   };
   sun.shadow.needsUpdate = true;
   scene.traverse((o) => {
@@ -723,7 +733,7 @@ export function createStudy(renderer, labels, quality) {
   /* ---------- Hotspot labels ---------- */
   for (const h of hotspots) {
     const box3 = new THREE.Box3().setFromObject(h.object);
-    h.anchor = box3.getCenter(new THREE.Vector3()).setY(box3.max.y + 0.03);
+    h.anchor = box3.getCenter(new THREE.Vector3()).setY(box3.max.y + (h.id === 'laptop' ? 0.09 : 0.05));
     h.tag = labels.add({
       world: 'study',
       className: 'label-hot',
@@ -735,7 +745,7 @@ export function createStudy(renderer, labels, quality) {
 
   /* ---------- Camera ---------- */
   // Wide screens see desk, board and window beside the sheet; tall ones face the desk above it.
-  const WIDE = { pos: new THREE.Vector3(0.92, 1.44, 1.2), look: new THREE.Vector3(-1.12, 1.04, -2.2), fov: 51 };
+  const WIDE = { pos: new THREE.Vector3(0.84, 1.42, 1.15), look: new THREE.Vector3(-0.94, 1.02, -2.2), fov: 51 };
   const TALL = { pos: new THREE.Vector3(0.1, 1.55, 0.75), look: new THREE.Vector3(0.04, 1.08, -2.2), fov: 66 };
   let OVERVIEW = WIDE;
   const START = { pos: new THREE.Vector3(1.3, 1.7, 2.5), look: new THREE.Vector3(-0.5, 1.15, -2.2), fov: 64 };
@@ -759,17 +769,15 @@ export function createStudy(renderer, labels, quality) {
   }
 
   const said = document.querySelector('[data-said]');
-  const SAYS = {
-    laptop: `On the laptop: ${PROFILE.projects.map((p) => p.name).join(', ')}.`,
-    sketchbook: `In the sketchbook: the river as a plan, with ${CHAPTERS.map((c) => c.title).join(', ')}.`,
-    resume: `The résumé: ${PROFILE.experience.map((e) => `${e.title}, ${e.org}`).join('; ')}.`,
-    board: `On the board: ${CHAPTERS.filter((c) => c.city).map((c) => `${c.title}, ${c.when}`).join('; ')}.`,
-  };
+  let onFocus = null;
   function toggle(h) {
-    focused = h && h !== focused && h.focus ? h : null;
-    hotspots.forEach((x) => x.tag.el.firstChild.setAttribute('aria-pressed', String(x === focused)));
-    said.textContent = focused ? SAYS[focused.id] ?? '' : '';
+    const next = h && h !== focused && h.focus ? h : null;
+    if (next === focused) return;
+    focused = next;
     rate = 2.4;
+    hotspots.forEach((x) => x.tag.el.firstChild.setAttribute('aria-pressed', String(x === focused)));
+    said.textContent = focused ? `Now showing: ${focused.label}` : '';
+    onFocus?.(focused?.id ?? null);
   }
 
   let still = false;
@@ -788,12 +796,18 @@ export function createStudy(renderer, labels, quality) {
   return {
     name: 'study',
     tone: 0,
+    /** Called with the id of whatever is being looked at, or null for the whole desk. */
+    set onFocus(f) {
+      onFocus = f;
+    },
     scene,
     camera,
     /** Loads the view through the window; resolves when it can be shown. */
     prepare: (ch) => lookOut(ch.id).catch(() => {}),
     playIntro(ch, calm = false) {
       still = calm;
+      onFocus = null;
+      toggle(null);
       reset();
       const hour = HOURS[ch?.id];
       if (hour) {
@@ -825,8 +839,7 @@ export function createStudy(renderer, labels, quality) {
     /** Steps back out of a focused object; returns false when already at the desk overview. */
     back() {
       if (!focused) return false;
-      focused = null;
-      rate = 2.4;
+      toggle(null);
       return true;
     },
     update(t, dt, local, pointer, interactive) {

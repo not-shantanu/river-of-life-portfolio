@@ -69,10 +69,10 @@ export function createShaniwarWada() {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     root.add(g);
-    add(new THREE.CylinderGeometry(r, r * 1.08, STONE_H + 1, 16), basalt, 0, (STONE_H + 1) / 2, 0, g);
-    add(new THREE.CylinderGeometry(r * 1.02 + 0.2, r * 1.02 + 0.2, 0.4, 16), light, 0, STONE_H + 1.2, 0, g);
-    add(new THREE.CylinderGeometry(r * 0.97, r, h - STONE_H - 1.4, 16), brick, 0, (h + STONE_H + 1.4) / 2, 0, g);
-    add(new THREE.CylinderGeometry(r * 0.97 + 0.15, r * 0.97 + 0.15, 0.3, 16), light, 0, h - 0.15, 0, g);
+    add(new THREE.CylinderGeometry(r, r * 1.08, STONE_H + 1, 32), basalt, 0, (STONE_H + 1) / 2, 0, g);
+    add(new THREE.CylinderGeometry(r * 1.02 + 0.2, r * 1.02 + 0.2, 0.4, 32), light, 0, STONE_H + 1.2, 0, g);
+    add(new THREE.CylinderGeometry(r * 0.97, r, h - STONE_H - 1.4, 32), brick, 0, (h + STONE_H + 1.4) / 2, 0, g);
+    add(new THREE.CylinderGeometry(r * 0.97 + 0.15, r * 0.97 + 0.15, 0.3, 32), light, 0, h - 0.15, 0, g);
     const n = Math.round((Math.PI * 2 * r) / 1.6);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
@@ -175,7 +175,7 @@ export function createShaniwarWada() {
     }
   }
   add(new THREE.CylinderGeometry(0.25, 0.35, 1.4, 12), light, 0, 1.0, 0, fountain);
-  add(new THREE.CylinderGeometry(0.7, 0.2, 0.3, 16), light, 0, 1.8, 0, fountain);
+  add(new THREE.CylinderGeometry(0.7, 0.2, 0.3, 32), light, 0, 1.8, 0, fountain);
 
   root.traverse((o) => {
     if (o.isMesh) o.castShadow = o.receiveShadow = true;

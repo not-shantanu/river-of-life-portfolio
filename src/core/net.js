@@ -3,10 +3,13 @@ import * as THREE from 'three';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Runs a download up to three times, so one dropped request on a train does not end the visit. */
-export async function retry(job, tries = 3) {
+export async function retry(job, tries = 3, patience = 20000) {
   for (let i = 1; ; i++) {
     try {
-      return await job();
+      // A stalled download counts as a failed one.
+      let late;
+      const limit = new Promise((_, no) => (late = setTimeout(() => no(new Error('Download timed out')), patience)));
+      return await Promise.race([job(), limit]).finally(() => clearTimeout(late));
     } catch (e) {
       if (i >= tries) throw e;
       await wait(400 * i * i);

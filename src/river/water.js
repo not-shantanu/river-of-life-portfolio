@@ -98,7 +98,8 @@ export function createWater(shared, tex, pipe, quality) {
         vec2 flow = mix(dir * quick, vec2(0.05, 0.42), sea);
 
         // Two overlapping phases carry the ripples downstream without stretching them.
-        float ph = uTime * 0.16;
+        // Each stretch of river is at its own point in the cycle, and the blend keeps its strength, so nothing pulses.
+        float ph = uTime * 0.16 + 0.5 * sin(P.z * 0.021 + P.x * 0.013) + 0.35 * sin(P.x * 0.03 - P.z * 0.011);
         float f1 = fract(ph), f2 = fract(ph + 0.5);
         float w1 = 1.0 - abs(f1 * 2.0 - 1.0);
         vec2 p1 = P.xz - flow * f1 * 6.25, p2 = P.xz - flow * f2 * 6.25 + 7.3;
@@ -110,7 +111,8 @@ export function createWater(shared, tex, pipe, quality) {
         // Close to the eye the water carries fine, crisp ripples of its own.
         float close = 1.0 - smoothstep(9.0, 34.0, dist);
         vec2 fineS = mix(slope(p2 * 2.3 + 0.2), slope(p1 * 2.3 + 0.2), w1);
-        s += fineS * 0.055 * close * mix(0.5, 1.0, calm);
+        s /= sqrt(w1 * w1 + (1.0 - w1) * (1.0 - w1)) * 1.12;
+        s += fineS * 0.075 * close * mix(0.5, 1.0, calm);
         float crest = 0.0;
         vec2 roll2 = slope(P.xz * 0.021 + vec2(0.0, uTime * 0.012));
         if (sea > 0.0) {
@@ -149,7 +151,7 @@ export function createWater(shared, tex, pipe, quality) {
         float rd = linDepth(ruv) / cosF;
         if (rd < dist) { ruv = suv; rd = sceneD; }
         float path = offMap ? 60.0 : max(rd - dist, 0.0);
-        vec3 T = exp(-uExt * min(path, 80.0) * mix(0.62, 1.15, smoothstep(0.2, 0.9, bed)));
+        vec3 T = exp(-uExt * min(path, 80.0) * mix(0.45, 1.15, smoothstep(0.2, 0.9, bed)));
         vec3 light = uSkyAmbient + uSunColor * max(uSunDir.y, 0.0) * 0.318;
         vec3 under = min(textureLod(tLand, ruv, 0.0).rgb, light * 0.45) * T + uScatter * light * 3.0 * (1.0 - T);
         // Sun coming through the back of a wave.
@@ -158,12 +160,12 @@ export function createWater(shared, tex, pipe, quality) {
 
         /* Look across: trace the mirror ray through the depth buffer, else read the sky. */
         // Far ripples blur together, so the mirror steadies with distance instead of breaking into pixels.
-        vec2 ms = s * mix(1.0, 0.3, smoothstep(18.0, 120.0, dist));
+        vec2 ms = s * mix(1.0, 0.3, smoothstep(mix(18.0, 8.0, sea), 120.0, dist)) * mix(1.0, 0.72, sea);
         vec3 R = reflect(ray, normalize(vec3(-ms.x, 1.0, -ms.y)));
         R.y = abs(R.y) + 0.004;
         R = normalize(R);
         float F = 0.02 + 0.98 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
-        vec3 mirror = skyColor(R, mix(2.0, 4.5, far));
+        vec3 mirror = skyColor(R, mix(mix(2.0, 3.6, sea), 4.6, far));
         #if SSR_STEPS > 0
         if (dist < 420.0) {
           float t = mix(0.25 + dist * 0.006, 0.05, atBoat), last = 0.0;
@@ -189,7 +191,7 @@ export function createWater(shared, tex, pipe, quality) {
                 float sure = 1.0 - smoothstep(0.35, 1.0, gap / (1.0 + t * 0.55));
                 // The further the ray travelled, the more each ripple throws it sideways.
                 h.x += s.x * min(t, 40.0) * 0.0022;
-                vec2 v = vec2(0.0, 0.0016 + 0.0035 * far);
+                vec2 v = vec2(0.0, 0.0026 + 0.0035 * far);
                 vec3 hit = textureLod(tLand, h, 0.0).rgb * 0.4 + textureLod(tLand, h + v, 0.0).rgb * 0.2 + textureLod(tLand, h - v, 0.0).rgb * 0.2 + textureLod(tLand, h + v * 2.0, 0.0).rgb * 0.1 + textureLod(tLand, h - v * 2.0, 0.0).rgb * 0.1;
                 mirror = mix(mirror, hit, e.x * e.y * mix(0.45, 1.0, sure));
               }
@@ -209,7 +211,7 @@ export function createWater(shared, tex, pipe, quality) {
         float nh = max(dot(N, H), 0.0);
         float D = a2 / (3.14159 * sq(nh * nh * (a2 - 1.0) + 1.0));
         float FH = 0.02 + 0.98 * pow(1.0 - clamp(dot(V, H), 0.0, 1.0), 5.0);
-        col += uSunColor * min(D, 14.0) * FH * 0.3;
+        col += uSunColor * min(D, 8.5) * FH * 0.42 * mix(0.62, 1.3, smoothstep(-0.16, 0.16, s.y + s.x * 0.4));
         // Sparkle: single points of sun, a pixel or two each, that wink as facets swing through the mirror angle.
         float wide = pow(clamp(dot(normalize(vec3(-s.x * 0.45, 1.0, -s.y * 0.45)), H), 0.0, 1.0), 90.0);
         vec2 foot = max(vec2(abs(dFdx(P.x)), abs(dFdy(P.z))), vec2(1e-4));
@@ -238,7 +240,7 @@ export function createWater(shared, tex, pipe, quality) {
         col = applyAir(col, P - cameraPosition);
         if (any(isnan(col)) || any(isinf(col))) col = horizonColor(ray);
         // Fades into the ground over the last few millimetres, so there is no hard waterline.
-        gl_FragColor = vec4(min(col, vec3(60.0)), smoothstep(0.0, 0.05, touch + foam * 0.03));
+        gl_FragColor = vec4(min(col, vec3(60.0)), smoothstep(0.0, 0.11, touch + foam * 0.05));
       }`,
     transparent: true,
   });

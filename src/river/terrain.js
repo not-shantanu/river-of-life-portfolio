@@ -15,7 +15,7 @@ vec4 turf(vec2 p, float y) {
   c = mix(c, pal(2.0, p.y), dry * 0.85);
   c *= 0.82 + 0.36 * n3;
   float bare = smoothstep(0.66, 0.86, n3 * 0.45 + n1 * 0.35 + dry * 0.3);
-  float bank = smoothstep(0.2 + n2 * 0.42, 0.5 + n2 * 0.7, y);
+  float bank = smoothstep(-0.02 + n2 * 0.62, 0.3 + n2 * 0.8, y + (n3 - 0.5) * 0.35);
   return vec4(c, (1.0 - bare * 0.8) * bank);
 }
 `;
@@ -75,7 +75,7 @@ export function createTerrain(shared, tex) {
         soil *= mix(1.0, 0.62 + 0.72 * crumb, nearby);
         float pebble = smoothstep(0.71, 0.76, nz(vW.xz * 1.9 + 0.4).b) * smoothstep(0.35, 0.6, grit) * nearby;
         soil = mix(soil, pal(4.0, vW.z) * (0.8 + 0.7 * crumb), pebble * 0.75);
-        soil *= 1.0 - 0.3 * smoothstep(0.1, 0.0, abs(vW.y - 0.42 - (grit - 0.5) * 0.35));
+        soil *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.1, abs(vW.y - 0.42 - (grit - 0.5) * 0.35)));
         soil = mix(soil, vec3(0.105, 0.066, 0.038), S.g * 0.75);
         vec3 col = mix(soil, T.rgb * 0.86, cover) * mix(0.4, 1.35, clamp(lum * 0.72, 0.0, 1.0));
 
@@ -100,7 +100,7 @@ export function createTerrain(shared, tex) {
           gBump = mix(gBump, vec3(rs.x * w.y, rs.y, rs.x * w.x), rocky);
         }
         // Wet margin: darker and shinier where the river laps the bank.
-        col *= mix(1.0, 0.42, wetness);
+        col *= mix(1.0, 0.36, wetness);
         gRough = mix(0.96, 0.66, wetness * (1.0 - smoothstep(-0.05, 0.3, -vW.y)));
         gShade = S.r;
         vec4 diffuseColor = vec4(col, opacity);`,

@@ -14,13 +14,14 @@ export function createRiverScroll() {
   const push = (v) => {
     if (s.locked) return;
     kill();
+    s.onInput?.();
     s.target = clamp(s.target + v);
   };
 
   // Panels scroll themselves, but only while they have something to scroll; otherwise the river moves.
   const scrollsItself = (e) => {
     const box = e.target.closest?.('[data-scrolls]');
-    return !!box && box.scrollHeight > box.clientHeight + 1;
+    return !!box && box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY);
   };
 
   window.addEventListener(
@@ -34,6 +35,8 @@ export function createRiverScroll() {
   );
 
   let held = 0;
+  let top = 0.02;
+  let before = 0;
   let touchY = null;
   let trail = [];
   window.addEventListener(
@@ -103,19 +106,21 @@ export function createRiverScroll() {
   /** Moves without travelling. */
   s.jump = (v) => {
     kill();
-    s.p = s.target = clamp(v);
+    s.p = s.target = before = clamp(v);
   };
 
   s.update = (dt) => {
-    const prev = s.p;
-    if (held) push(held * dt * 0.05);
+    if (held) push(held * dt * 0.045);
     if (!s.tween) {
       // However hard the wheel is spun, the boat stays a boat.
-      const most = 0.085 * dt;
+      // The limit itself builds up over a moment, so setting off is gentle too.
+      top += ((Math.abs(s.target - s.p) > 0.002 ? 0.06 : 0.02) - top) * (1 - Math.exp(-dt * 2.5));
+      const most = top * dt;
       s.p += Math.max(-most, Math.min(most, (s.target - s.p) * (1 - Math.exp(-dt * 3))));
       s.target = Math.max(s.p - 0.12, Math.min(s.p + 0.12, s.target));
     }
-    s.vel = dt > 0 ? (s.p - prev) / dt : 0;
+    s.vel = dt > 0 ? (s.p - before) / dt : 0;
+    before = s.p;
   };
 
   return s;

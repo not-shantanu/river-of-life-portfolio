@@ -21,6 +21,20 @@ function pageTexture() {
   x.moveTo(70, 0);
   x.lineTo(70, 512);
   x.stroke();
+  // Folds: a soft shadow on one side of each crease, a worn bright edge on the other.
+  for (const [ax, ay, bx, by] of [[256, 0, 256, 512], [0, 512, 256, 260], [512, 512, 256, 260], [0, 300, 512, 300], [128, 512, 256, 0], [384, 512, 256, 0]]) {
+    const n = Math.hypot(bx - ax, by - ay);
+    const ox = ((by - ay) / n) * 5;
+    const oy = (-(bx - ax) / n) * 5;
+    for (const [k, w, col] of [[1, 13, 'rgba(96,78,58,.2)'], [0, 4, 'rgba(84,66,48,.5)'], [-0.8, 4, 'rgba(255,255,250,.85)']]) {
+      x.strokeStyle = col;
+      x.lineWidth = w;
+      x.beginPath();
+      x.moveTo(ax + ox * k, ay + oy * k);
+      x.lineTo(bx + ox * k, by + oy * k);
+      x.stroke();
+    }
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
@@ -47,18 +61,22 @@ export function createBoat(shared) {
     s.uniforms.uSunColor = shared.uSunColor;
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uSunColor;')
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * (0.1 + 0.05 * smoothstep(0.1, 0.9, vMapUv.y));');
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * (0.13 + 0.07 * smoothstep(0.1, 0.9, vMapUv.y));');
   };
   mesh.scale.setScalar(1);
   let sway = 0;
   let pace = 0;
   let way = 0;
   let lag = 0;
+  let back = 0;
   let z = 0;
   return {
     mesh,
     /** How strongly it parts the water, 0..1. */
     trail: 0.2,
+    settle() {
+      way = lag = sway = pace = 0;
+    },
     wake: new THREE.Vector4(0, 0, 0, -1),
     update(t, dt, camZ, speed, portrait = 0, progress = 0) {
       // A wheel notch is a jolt; a boat answers it slowly.
@@ -69,14 +87,16 @@ export function createBoat(shared) {
       const sea = Math.max(0, Math.min(1, (progress - 0.86) / 0.08));
       z = camZ - 14 - portrait * 6.5 - sea * 5 + lag - Math.sin(t * 0.23) * 0.5;
       const under = Math.min(Math.abs(way) * 30, 1);
-      this.trail = 0.18 + 0.82 * under;
+      this.trail = 0.34 + 0.66 * under;
+      back += ((way < -0.004 ? 1 : 0) - back) * (1 - Math.exp(-dt * 1.6));
       const w = Math.min(halfWidth(z) * 0.28, 2.4);
       const x = riverX(z) + (Math.sin(t * 0.31) * w * 0.4 + w * 0.12) * (1 - portrait) - Math.exp(-(((progress - 0.05) / 0.05) ** 2)) * w * 0.75;
       const heading = Math.atan2(riverX(z - 3) - riverX(z + 3), -6);
       sway += (Math.min(pace * 8, 0.25) - sway) * Math.min(1, dt * 2);
       mesh.position.set(x, -0.05 + Math.sin(t * 1.3) * 0.025, z);
-      mesh.rotation.set(Math.sin(t * 1.1) * 0.05 - sway * 0.2, heading + Math.PI + 0.62 - under * 0.42 + Math.sin(t * 0.4) * (0.2 - under * 0.12), Math.sin(t * 0.9 + 1) * 0.07);
-      this.wake.set(x, z, Math.sin(heading), Math.cos(heading));
+      mesh.rotation.set(Math.sin(t * 1.1) * 0.05 - sway * 0.2, heading + Math.PI * (1 + back) + 0.62 - under * 0.42 + Math.sin(t * 0.4) * (0.2 - under * 0.12), Math.sin(t * 0.9 + 1) * 0.07);
+      const turned = back > 0.5 ? -1 : 1;
+      this.wake.set(x, z, Math.sin(heading) * turned, Math.cos(heading) * turned);
     },
   };
 }

@@ -16,6 +16,7 @@ export function detectQuality(gl) {
   if (touch) return { ...(/apple|adreno \(tm\) [78]\d\d|mali-g7[1-9]|immortalis/.test(gpu) ? TIERS.phone : TIERS.low) };
   // Graphics built into the processor share its memory, whatever they are called.
   if (/vega (3|6|7|8|9|10|11)\b|radeon\(tm\) graphics|radeon graphics/.test(gpu)) return { ...TIERS.mid };
+  if (/intel.*(u?hd graphics|hd graphics)/.test(gpu)) return { ...TIERS.phone, pixels: 1.8e6 };
   if (/rtx|radeon (rx|pro)|apple m\d|arc\b/.test(gpu)) return { ...TIERS.high };
   return { ...TIERS.mid };
 }

@@ -126,8 +126,8 @@ export function leafTexture(kind) {
     }
   } else if (kind === 'banyan') {
     // Banyan: broad, leathery, deep green ovals.
-    broadLeaves(ctx, random, size, 300, { hue: [86, 102], sat: [32, 46], light: [19, 30] });
-    broadLeaves(ctx, random, size, 80, { hue: [78, 92], sat: [38, 50], light: [30, 40] });
+    broadLeaves(ctx, random, size, 300, { hue: [82, 98], sat: [32, 46], light: [25, 36] });
+    broadLeaves(ctx, random, size, 80, { hue: [74, 88], sat: [38, 50], light: [35, 45] });
   } else if (kind === 'ashoka') {
     // Polyalthia: long, narrow, wavy leaves hanging down the column.
     for (let i = 0; i < 260; i++) {
@@ -140,7 +140,7 @@ export function leafTexture(kind) {
     broadLeaves(ctx, random, size, 90, { hue: [82, 98], sat: [26, 38], light: [20, 28] });
     for (let i = 0; i < 170; i++) {
       const [x, y] = clusterPoint(random, size);
-      flower(ctx, x, y, 9 + random() * 6, hsl(328 + random() * 16, 40 + random() * 20, 70 + random() * 16), hsl(48, 80, 70));
+      flower(ctx, x, y, 9 + random() * 6, hsl(318 + random() * 18, 30 + random() * 18, 64 + random() * 20), hsl(48, 80, 70));
     }
   } else if (kind === 'gulmohar') {
     // Flame tree: feathery bipinnate leaves and clusters of scarlet-orange flowers.

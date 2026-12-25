@@ -21,7 +21,7 @@ function speciesFor(t, d, r, town) {
   if (r < 0.05) return 'gulmohar';
   if (r < 0.075 + (d < 22 ? 0.2 : 0.1)) return 'banyan';
   // Ashoka is planted by people, in rows and gardens, so it keeps close to the towns.
-  if (town && r < 0.42) return 'ashoka';
+  if (town && d > 11 && r < 0.36) return 'ashoka';
   if (r > 0.86) return 'babul';
   return r > 0.5 ? 'neem' : 'leafy';
 }
@@ -234,18 +234,18 @@ export function createForest(renderer, shared, tex, quality, { avoid = [], sight
     const coast = ss(t, 0.83, 0.9);
     const slope = slopeAt(x, z);
     const patch = ss(fbm2(x * 0.028 + 70, z * 0.028 - 12, 3), 0.12, 0.4);
-    const bank = Math.exp(-(d * d) / 3) * (0.6 + rapids);
+    const bank = Math.exp(-(d * d) / 3) * (0.95 + rapids);
     const chance = (d < -1.4 ? rapids * 0.25 : bank) + (d > 3 ? patch * 0.3 + (slope > 0.4 ? 0.5 : 0) + coast * 0.2 + 0.01 : 0);
     if (random() > chance) return null;
     // Leave the middle of the channel open for the boat.
     if (d < -1.4 && Math.abs(x - riverX(z)) < 4.5) return null;
     const r = random();
     const scale = (r < 0.05 ? 1.4 + random() * 1.5 : r < 0.25 ? 0.5 + random() * 0.6 : 0.09 + random() * 0.3) * (d < 0 ? 0.8 : 1);
-    return { x, z, y: h - scale * (0.2 + slope * 0.4), t, scale, yaw: random() * 6.283, tilt: (random() - 0.5) * 0.35, roll: (random() - 0.5) * 0.35, tall: 0.85 + random() * 0.6 };
+    return { x, z, y: h - scale * (0.34 + slope * 0.4), t, scale, yaw: random() * 6.283, tilt: (random() - 0.5) * 0.35, roll: (random() - 0.5) * 0.35, tall: 0.85 + random() * 0.6 };
   });
   rocks.forEach((it) => {
     moodAt(it.t, mood);
-    const v = 2.6 * (0.85 + random() * 0.3);
+    const v = 1.9 * (0.8 + random() * 0.3);
     it.tint = [mood.rock.r * v, mood.rock.g * v, mood.rock.b * v];
     if (it.scale > 0.5) paintShade(it.x, it.z, it.scale * 1.7, { dark: 0.4, litter: 0.2 });
   });

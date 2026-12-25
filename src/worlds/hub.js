@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { stopFor } from '../ui.js';
 import { CSM } from 'three/addons/csm/CSM.js';
 import { createSky, airGLSL } from '../core/sky.js';
 import { retry } from '../core/net.js';
@@ -16,7 +17,7 @@ import { createBoat } from '../river/boat.js';
 
 const { smoothstep, lerp, clamp } = THREE.MathUtils;
 
-async function loadTextures(renderer) {
+async function loadTextures(renderer, small) {
   const loader = new THREE.TextureLoader();
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const one = async (file, srgb) => {
@@ -27,9 +28,9 @@ async function loadTextures(renderer) {
     return t;
   };
   const [ground, groundN, rock, rockN, water, noise] = await Promise.all([
-    one('ground.webp', true),
+    one(small ? 'ground-m.webp' : 'ground.webp', true),
     one('ground-n.webp'),
-    one('rock.webp', true),
+    one(small ? 'rock-m.webp' : 'rock.webp', true),
     one('rock-n.webp'),
     one('water.webp'),
     one('noise.png'),
@@ -46,7 +47,7 @@ export function chapterPosition(t) {
 
 export async function createHub(renderer, quality, onStep = () => {}) {
   const breathe = () => new Promise((r) => setTimeout(r));
-  const [sky, tex] = await Promise.all([createSky(renderer, { small: !!quality.small }), loadTextures(renderer)]);
+  const [sky, tex] = await Promise.all([createSky(renderer, { small: !!quality.small }), loadTextures(renderer, !!quality.small)]);
   await onStep('Carving the riverbed', 0.3);
 
   const scene = new THREE.Scene();
@@ -92,7 +93,7 @@ export async function createHub(renderer, quality, onStep = () => {}) {
   landmarks.stations.forEach((s) => {
     if (!s.footprint) return;
     const [x, z, r] = s.footprint;
-    paintShade(x, z, r * 1.25, { dark: 0.45, worn: 0.9 });
+    paintShade(x, z, r * 1.25, { dark: 0.32, worn: 0.9 });
     paintShade(s.x, s.z + 12, 10, { worn: 0.7 });
   });
   await breathe();
@@ -180,7 +181,10 @@ export async function createHub(renderer, quality, onStep = () => {}) {
 
   // On a tall screen the boat keeps to the far side of the river at Pune, so the fort fits in the picture;
   // at Nanded it leans left for the house.
-  const SIDE = [-2.4, 9, 0, 0, 0];
+  const SIDE = [-2.4, 11, 0, 0, 0];
+
+  // Tall screens look a little lower where the sun stands high, so it never hides behind the menu.
+  const DIP = [3.4, 3.4, 5.6, 5.6, 3.4];
 
   // Always looks down-river. Low enough that the banks rise beside you and the water fills the frame.
   function route(t, dt, pointer) {
@@ -191,7 +195,7 @@ export async function createHub(renderer, quality, onStep = () => {}) {
     drift.lerp(pointer, 1 - Math.exp(-dt * 2.4));
     goal.set(riverX(z) + drift.x * 0.7 + key(SIDE, pos) * portrait, y + drift.y * 0.35, z + l * 26 - approach * 6);
     const lz = z - 34;
-    goalLook.set(lerp(riverX(lz), riverX(z - 60), 0.35) + drift.x * 2.2, 3.3 + key(EYE, pos) * 0.12 - portrait * 3.4 + l * 3 + drift.y * 0.8, lz - l * 40);
+    goalLook.set(lerp(riverX(lz), riverX(z - 60), 0.35) + drift.x * 2.2, 3.3 + key(EYE, pos) * 0.12 - portrait * key(DIP, pos) + l * 3 + drift.y * 0.8, lz - l * 40);
     goal.y = Math.max(goal.y, heightAt(goal.x, goal.z) + 1.8);
   }
 
@@ -232,6 +236,8 @@ export async function createHub(renderer, quality, onStep = () => {}) {
     /** After a jump: arrive there at once instead of gliding across the map. */
     snap() {
       started = false;
+      lastT = -1;
+      boat.settle();
     },
     /** Where the landmark's entrance sits on screen (0..1), for the portal to open from. */
     doorway(ch, out) {
@@ -254,7 +260,7 @@ export async function createHub(renderer, quality, onStep = () => {}) {
       const f = pos - i;
       exposure.fromArray(EXPOSURES[i]).lerp(look.fromArray(EXPOSURES[i + 1]), smoothstep(f, 0.2, 0.85));
       // Between Nanded and Pune the trees close in and the eye opens up, as it would in their shade.
-      exposure.multiplyScalar(1 + 0.26 * Math.exp(-(((pos - 0.45) / 0.3) ** 2)));
+      exposure.multiplyScalar(1 + 0.2 * Math.exp(-(((pos - 0.45) / 0.3) ** 2)));
       const u = water.material.uniforms;
       ['ext', 'scatter'].forEach((k) => {
         const to = k === 'ext' ? u.uExt.value : u.uScatter.value;
@@ -262,7 +268,7 @@ export async function createHub(renderer, quality, onStep = () => {}) {
       });
       sky.uniforms.uAir.value.set(lerp(0.00135, 0.001, smoothstep(pos, 3, 4)) * (1 - lift * 0.45), 90);
 
-      const speed = dt > 0 ? (progress - lastT) / dt : 0;
+      const speed = dt > 0 && lastT >= 0 ? (progress - lastT) / dt : 0;
       lastT = progress;
       const want = key(LENS, pos);
       if (Math.abs(want - lens) > 1e-4) {
@@ -327,7 +333,8 @@ export async function createHub(renderer, quality, onStep = () => {}) {
       birds.update(camera);
       water.userData.update(camera);
       const z = -progress * LEN;
-      active = landmarks.stations.find((s) => z < s.z + 64 + portrait * 95 && (z > s.z - 12 || s.chapter.id === 'ocean'))?.chapter ?? null;
+      // A chapter begins a little before the place its button takes you to.
+      active = landmarks.stations.find((s) => progress > stopFor(s.chapter) - 0.016 && (z > s.z - 12 || s.chapter.id === 'ocean'))?.chapter ?? null;
       water.material.uniforms.uWake.value = boat.trail;
       landmarks.group.children.forEach((g) => (g.visible = g.position.z < camera.position.z + 60));
       coast.visible = camera.position.z < -300;

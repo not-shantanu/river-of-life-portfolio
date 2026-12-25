@@ -177,8 +177,8 @@ export function createImpostors(shared, atlas, items, near) {
         reflectedLight.directDiffuse += diffuseColor.rgb * uSunColor * (0.05 + back * 0.32) * smoothstep(0.1, 0.7, vUp);
         reflectedLight.directSpecular *= 0.1;
         reflectedLight.indirectSpecular *= 0.25;
-        reflectedLight.indirectDiffuse *= mix(0.45, 1.0, smoothstep(0.0, 0.75, vUp));
-        reflectedLight.directDiffuse *= mix(0.55, 1.12, smoothstep(0.12, 0.42, deep)) * mix(0.6, 1.0, smoothstep(0.1, 0.55, vUp));`);
+        reflectedLight.indirectDiffuse *= mix(0.68, 1.12, smoothstep(0.0, 0.75, vUp));
+        reflectedLight.directDiffuse *= mix(0.72, 1.16, smoothstep(0.12, 0.42, deep)) * mix(0.78, 1.0, smoothstep(0.1, 0.55, vUp));`);
   };
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;

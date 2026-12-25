@@ -23,11 +23,11 @@ function ring(shared, { count, size, blades, scale, inner, seed }) {
     const lean = 0.25 + random() * 0.55;
     const i0 = pos.length / 3;
     // xy holds the root, z the height along the blade; `side` holds width direction, height and lean.
-    for (const [w, y] of [[-0.5, 0], [0.5, 0], [-0.85, 0.45], [0.85, 0.45], [0, 1]]) {
+    for (const [w, y] of [[-0.5, 0], [0.5, 0], [-0.85, 0.45], [0.85, 0.45], [-0.6, 0.76], [0.6, 0.76], [0, 1]]) {
       pos.push(x, y, z);
       side.push(Math.cos(yaw) * w, Math.sin(yaw) * w, tall, lean);
     }
-    index.push(i0, i0 + 1, i0 + 2, i0 + 1, i0 + 3, i0 + 2, i0 + 2, i0 + 3, i0 + 4);
+    index.push(i0, i0 + 1, i0 + 2, i0 + 1, i0 + 3, i0 + 2, i0 + 2, i0 + 3, i0 + 4, i0 + 3, i0 + 5, i0 + 4, i0 + 4, i0 + 5, i0 + 6);
   }
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -104,7 +104,8 @@ function ring(shared, { count, size, blades, scale, inner, seed }) {
         `float a = aTuft.z * 6.2831853;
         mat2 turn = mat2(cos(a), -sin(a), sin(a), cos(a));
         float y = position.y;
-        float wide = mix(0.011, 0.017, reed) * uScale * (0.8 + 0.5 * aTuft.w) + camD * 0.00042;
+        float plume = step(0.62, aTuft.w) * step(0.4, reed);
+        float wide = mix(mix(0.011, 0.015, reed), 0.023, plume * smoothstep(0.3, 0.5, y) * (1.0 - smoothstep(0.93, 1.0, y))) * uScale * (0.8 + 0.5 * aTuft.w) + camD * 0.00042;
         wide *= smoothstep(0.0, 0.45, grow);
         vec2 root = turn * position.xz;
         vec2 across = turn * aSide.xy;
@@ -112,7 +113,7 @@ function ring(shared, { count, size, blades, scale, inner, seed }) {
         float tall = H * mix(aSide.z, aSide.z * (0.55 + 0.6 * fract(aSide.w * 7.0)), reed);
         float gust = nz(w * 0.012 - uTime * vec2(0.021, 0.034)).r;
         vec2 wind = vec2(0.45, 0.89) * (gust * gust * 0.75 + 0.05 * sin(uTime * 3.1 + a * 5.0 + w.x)) ;
-        vec2 bend = (fwd * sign(aSide.x + 0.001) * aSide.w * mix(0.45, 0.62, reed) + wind) * y * y * tall;
+        vec2 bend = (fwd * sign(aSide.x + 0.001) * aSide.w * mix(0.45, 0.62, reed) * (1.0 + plume * 0.5) + wind) * y * y * tall;
         vec3 transformed = vec3(w.x + root.x + bend.x, ground + dot(root, vec2(hx, hz)) * 0.5 - mix(0.04, 0.14, reed) + tall * y * (1.0 - 0.18 * dot(bend, bend) / max(tall * tall, 0.01)), w.y + root.y + bend.y);
         transformed.xz += across * wide * step(0.01, H);
         if (off || H < 0.01) transformed = vec3(0.0, -999.0, 0.0);
@@ -120,7 +121,7 @@ function ring(shared, { count, size, blades, scale, inner, seed }) {
         vec3 rootC = T.rgb * 0.78;
         if (reed > 0.4) { tipC = mix(vec3(0.15, 0.19, 0.055), vec3(0.36, 0.3, 0.14), aTuft.w * aTuft.w); rootC = vec3(0.09, 0.115, 0.04);
           // Kans grass: silver plumes that catch the sun along Deccan rivers after the rains.
-          if (aTuft.w > 0.62) tipC = mix(tipC, vec3(0.78, 0.73, 0.62), smoothstep(0.55, 1.0, y)); }
+          if (aTuft.w > 0.62) tipC = mix(tipC, vec3(0.62, 0.54, 0.41), smoothstep(0.42, 0.8, y) * (0.72 + 0.28 * fract(aSide.w * 13.0))); }
         vBlade = mix(rootC, tipC, y * (1.0 - 0.25 * step(1.5, uScale)));
         vTip = y;
         vShade = S.r;`,
@@ -150,8 +151,8 @@ function ring(shared, { count, size, blades, scale, inner, seed }) {
 
 export function createGrass(shared, density) {
   const group = new THREE.Group();
-  const near = ring(shared, { count: 52000 * density, size: 62, blades: 6, scale: 1, inner: 0, seed: 42 });
-  const far = ring(shared, { count: 46000 * density, size: 170, blades: 5, scale: 2.6, inner: 40, seed: 43 });
+  const near = ring(shared, { count: 52000 * density, size: 62, blades: 5, scale: 1, inner: 0, seed: 42 });
+  const far = ring(shared, { count: 46000 * density, size: 170, blades: 3, scale: 2.6, inner: 40, seed: 43 });
   group.add(near, far);
   const full = [near, far].map((m) => m.geometry.instanceCount);
   let keep = 1;

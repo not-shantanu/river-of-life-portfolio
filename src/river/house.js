@@ -187,8 +187,8 @@ export function createHouse() {
   g.add(box(cladding, L + 0.6, R, 0, TOP - 0.5, -0.02, 0.0, { metricUV: true }));
   // Sand-faced frame standing proud of the cladding, wrapping the corner.
   g.add(box(frame, L - 0.06, L + 0.62, 0, TOP, -0.5, 0.18));
-  g.add(box(frame, L - 0.06, R, TOP - 0.55, TOP, -0.5, 0.18));
-  g.add(box(frame, R - 0.62, R, 3.0, TOP, -0.5, 0.18));
+  g.add(box(frame, L - 0.06, R + 0.04, TOP - 0.55, TOP, -0.5, 0.18));
+  g.add(box(frame, R - 0.62, R + 0.04, 3.0, TOP - 0.01, -0.5, 0.18));
 
   function framedWindow(cx, cy, ow, oh, z = 0) {
     const t = 0.24;
@@ -243,7 +243,7 @@ export function createHouse() {
   // The porch roof is the balcony floor; its edge carries the grey band.
   g.add(box(frame, R, PR - 0.5, SLAB, FLOOR, -3.2, 0.18));
   g.add(box(plaster, R, PR, SLAB, FLOOR, BACK, -3.2));
-  g.add(box(frame, PR - 0.62, PR, 0, 5.5, -0.5, 0.18));
+  g.add(box(frame, PR - 0.62, PR + 0.04, 0, 5.5, -0.5, 0.18));
   // Balcony parapet with its coping and the small Ganesh plaque.
   g.add(box(plaster, R, PR - 0.62, FLOOR, FLOOR + 1.0, -0.14, 0.04));
   g.add(box(white, R, PR - 0.62, FLOOR + 1.0, FLOOR + 1.08, -0.2, 0.1));

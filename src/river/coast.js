@@ -95,7 +95,7 @@ export function createCoast(tex) {
   const ship = buildCuttySark(THREE, [], false);
   const shipScale = 0.42;
   ship.scale.setScalar(shipScale);
-  ship.position.set(-6, -0.1 - 6.3 * shipScale, -210);
+  ship.position.set(9, -0.1 - 6.3 * shipScale, -210);
   ship.rotation.y = 0.55;
   ship.traverse((o) => {
     if (o.isMesh) o.castShadow = o.receiveShadow = true;

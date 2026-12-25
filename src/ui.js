@@ -9,7 +9,7 @@ const el = (tag, props = {}, ...kids) => {
 
 // How far before each landmark to stop, so all of it is in the picture. Tall, narrow screens see less
 // to the sides and need to hang back further.
-const LEAD = { childhood: [0.028, 0.06], pune: [0.03, 0.062], mumbai: [0.03, 0.07], hyderabad: [0.047, 0.127], ocean: [0, 0] };
+const LEAD = { childhood: [0.022, 0.058], pune: [0.03, 0.062], mumbai: [0.03, 0.07], hyderabad: [0.058, 0.127], ocean: [0, 0] };
 export const stopFor = (ch) => {
   const [wide, tall] = LEAD[ch.id];
   const a = window.innerWidth / window.innerHeight;
@@ -37,12 +37,12 @@ export function drawRiver() {
   nav.querySelector('[data-river-line]').setAttribute('d', pathTo(1));
   load.setAttribute('d', pathTo(1));
   document.querySelector('[data-load-bed]').setAttribute('d', pathTo(1));
-  load.style.cssText = 'stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .8s ease-out';
+  load.style.cssText = 'clip-path:inset(-40px 100% -40px 0);transition:clip-path .8s ease-out';
   const buttons = new Map();
   let box = { width: 1, height: 1 };
   let at = -1;
   return {
-    loading: (v) => (load.style.strokeDashoffset = String(1 - v)),
+    loading: (v) => (load.style.clipPath = `inset(-40px ${v >= 1 ? -2 : (1 - v) * 100}% -40px 0)`),
     layout: () => {
       box = { width: svg.clientWidth, height: svg.clientHeight };
       buttons.forEach((b, ch) => {
@@ -86,6 +86,7 @@ function role({ title, org, years, note, highlights }, level = 'h3') {
 const study = ({ school, degree, years }) => ({ title: degree.replace(' — ', ', '), org: school, years });
 const rolesIn = (place) => PROFILE.experience.filter((e) => e.place === place && e.org !== 'Netnimbus Technologies');
 const studiesIn = (place) => PROFILE.education.filter((e) => e.place === place).map(study);
+const COMPANY = 'Netnimbus Technologies';
 const company = PROFILE.experience.find((e) => e.org === 'Netnimbus Technologies');
 const entries = (city, level) => [...rolesIn(city), ...studiesIn(city)].map((e) => role(e, level));
 
@@ -94,6 +95,7 @@ export function sheetFor(ch) {
   const native = el('p', { className: 'native', textContent: ch.native });
   native.lang = 'mr';
   f.append(el('h2', { textContent: ch.title }), native, el('p', { className: 'lived', textContent: ch.when }), ...entries(ch.city, 'h3'));
+  if (ch.city === company.place) f.append(el('p', { className: 'later', textContent: 'Later, from here' }), role(company, 'h3'));
   return f;
 }
 
@@ -108,6 +110,29 @@ export function fillAbout(root) {
   );
 }
 
+const product = (p, level) => el('div', { className: 'role' }, el(level, {}, el('a', { href: p.url, target: '_blank', rel: 'noopener', textContent: p.name })), el('p', { textContent: p.note }));
+
+/** The page beside the desk while something on it is being looked at. */
+export function detailFor(id, onGo) {
+  const f = document.createDocumentFragment();
+  const head = (t, line) => f.append(el('h2', { textContent: t }), el('p', { className: 'lived', textContent: line }));
+  if (id === 'laptop') {
+    head('My products', 'What I make outside the day job.');
+    f.append(...PROFILE.projects.map((p) => product(p, 'h3')));
+  } else if (id === 'resume') {
+    head('Résumé', 'Every role, newest first.');
+    f.append(...PROFILE.experience.map((e) => role(e, 'h3')), ...PROFILE.education.map((e) => role(study(e), 'h3')));
+  } else {
+    head('Four cities', 'Pick one and the river takes you there.');
+    f.append(
+      ...CHAPTERS.filter((c) => c.city).map((c) =>
+        el('div', { className: 'role' }, el('h3', {}, el('button', { className: 'link', textContent: c.title, onclick: () => onGo(c) })), el('div', { className: 'when', textContent: c.when }), el('p', { textContent: c.line })),
+      ),
+    );
+  }
+  return f;
+}
+
 /** What waits behind "Step inside", in one line. */
 export const insideOf = (ch) => (ch.city ? [...new Set([...rolesIn(ch.city), ...studiesIn(ch.city)].map((e) => e.org.replace(/^.*\((.*)\)$/, '$1')))].slice(0, 2).join(', ') : '');
 
@@ -116,7 +141,7 @@ export function fillProducts(root) {
     SearchQuik: 'Find files by what is inside them',
     Gridport: 'Bring CSV data into Figma',
     'Reapply.today': 'Job emails and résumés that get read',
-    Netnimbus: 'The company I founded in 2023',
+    Netnimbus: 'My company: data for AI, web and app design',
   };
   root.append(...PROFILE.projects.map((p) => el('li', {}, el('a', { href: p.url, target: '_blank', rel: 'noopener' }, el('b', { textContent: p.name }), el('span', { textContent: short[p.name] ?? '' })))));
 }

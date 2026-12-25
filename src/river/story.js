@@ -83,7 +83,7 @@ export const CHAPTERS = [
     native: 'हैदराबाद',
     city: 'Hyderabad',
     when: '2025 to now',
-    line: 'I design for Highspot, now merging into Seismic: content, analytics, and AI that turns documents into audio.',
+    line: 'I lead design for content management and analytics at Highspot, now merging into Seismic, and designed AI that turns documents into audio.',
     side: -1,
     world: 'hyderabad',
     enterable: true,
@@ -113,7 +113,7 @@ export const CHAPTERS = [
     native: 'समुद्र',
     city: '',
     when: 'Open water',
-    line: 'The things I build and ship on my own.',
+    line: 'Past the day job: three products and a company of my own.',
     side: 1,
     world: null,
     enterable: false,
@@ -150,8 +150,8 @@ export const MOODS = [
 // Camera exposure and white balance (RGB) per chapter. One sunny day, so they stay close together.
 export const EXPOSURES = [
   [1.32, 1.29, 1.25],
-  [1.6, 1.57, 1.51],
-  [1.6, 1.57, 1.51],
+  [1.82, 1.78, 1.71],
+  [1.8, 1.76, 1.69],
   [1.36, 1.33, 1.28],
   [1.18, 1.18, 1.18],
 ];
