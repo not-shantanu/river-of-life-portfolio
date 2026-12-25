@@ -94,15 +94,15 @@ export function createWater(shared, tex, pipe, quality) {
         // The current follows the channel; the sea rolls in from the horizon.
         float bend = cos(P.z * 0.011) * 0.33 + cos(P.z * 0.027 + 1.3) * 0.324;
         vec2 dir = normalize(vec2(-bend, -1.0));
-        float quick = mix(0.55, 1.15, smoothstep(0.1, 1.2, bed)) * (1.0 + 0.9 * exp(-sq((P.z + 540.0) / 60.0)));
+        float quick = mix(0.86, 1.05, smoothstep(0.0, 2.0, bed)) * (1.0 + 0.9 * exp(-sq((P.z + 540.0) / 60.0)));
         vec2 flow = mix(dir * quick, vec2(0.05, 0.42), sea);
 
         // Two overlapping phases carry the ripples downstream without stretching them.
         // Each stretch of river is at its own point in the cycle, and the blend keeps its strength, so nothing pulses.
-        float ph = uTime * 0.16 + 0.5 * sin(P.z * 0.021 + P.x * 0.013) + 0.35 * sin(P.x * 0.03 - P.z * 0.011);
+        float ph = uTime * 0.25 + 0.3 * sin(P.z * 0.021 + P.x * 0.013) + 0.2 * sin(P.x * 0.03 - P.z * 0.011);
         float f1 = fract(ph), f2 = fract(ph + 0.5);
         float w1 = 1.0 - abs(f1 * 2.0 - 1.0);
-        vec2 p1 = P.xz - flow * f1 * 6.25, p2 = P.xz - flow * f2 * 6.25 + 7.3;
+        vec2 p1 = P.xz - flow * f1 * 4.0, p2 = P.xz - flow * f2 * 4.0 + 7.3;
         float gusts = textureLod(uNoise, P.xz * 0.006 + uTime * 0.0016, 0.0).r;
         float calm = mix(smoothstep(0.25, 0.8, gusts), 1.0, sea * 0.7);
         vec2 s = mix(slope(p2 * 0.19), slope(p1 * 0.19), w1) * 0.075;
@@ -126,7 +126,7 @@ export function createWater(shared, tex, pipe, quality) {
             crest += (sin(dot(d, P.xz) * k - sqrt(9.8 * k) * uTime + fi * 1.9 + textureLod(uNoise, P.xz * 0.0021, 0.0).r * 9.0) * 0.5 + 0.5) / 6.0;
           }
           s += g * sea * smoothstep(0.2, 2.5, bed);
-          s += roll2 * 0.09 * sea;
+          s += roll2 * 0.05 * sea;
         }
         // Rings and a soft V behind the paper boat.
         vec2 b = P.xz - uBoat.xy;
@@ -211,13 +211,13 @@ export function createWater(shared, tex, pipe, quality) {
         float nh = max(dot(N, H), 0.0);
         float D = a2 / (3.14159 * sq(nh * nh * (a2 - 1.0) + 1.0));
         float FH = 0.02 + 0.98 * pow(1.0 - clamp(dot(V, H), 0.0, 1.0), 5.0);
-        col += uSunColor * min(D, 8.5) * FH * 0.42 * mix(0.62, 1.3, smoothstep(-0.16, 0.16, s.y + s.x * 0.4));
+        col += uSunColor * D / (1.0 + D / 7.5) * FH * 0.36 * mix(0.3, 1.5, smoothstep(-0.14, 0.17, s.y + s.x * 0.4)) * (1.0 - 0.55 * exp(-br * br * 0.16));
         // Sparkle: single points of sun, a pixel or two each, that wink as facets swing through the mirror angle.
-        float wide = pow(clamp(dot(normalize(vec3(-s.x * 0.45, 1.0, -s.y * 0.45)), H), 0.0, 1.0), 90.0);
+        float wide = pow(clamp(dot(normalize(vec3(-s.x * 0.45, 1.0, -s.y * 0.45)), H), 0.0, 1.0), 140.0);
         vec2 foot = max(vec2(abs(dFdx(P.x)), abs(dFdy(P.z))), vec2(1e-4));
         float oct = log2(foot.x * 9.0), o0 = floor(oct), of = oct - o0;
         float tw = mix(glints(P.xz, exp2(o0), foot, wide), glints(P.xz, exp2(o0 + 1.0), foot, wide), of);
-        col += uSunColor * tw * FH * 150.0 * (1.0 - smoothstep(90.0, 260.0, dist));
+        col += uSunColor * tw * FH * 130.0 * (1.0 - smoothstep(90.0, 260.0, dist));
 
         /* Foam where water meets anything solid, streaks in the fast stretch, surf on the beach. */
         float touch = min(max(sceneD - dist, 0.0) * max(-ray.y, 0.12) * 1.4, max(bed, 0.0) + 0.02);

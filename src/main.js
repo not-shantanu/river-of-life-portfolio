@@ -110,6 +110,7 @@ async function start(renderer) {
   const loadText = $('[data-load-text]');
   river.loading(0.06);
   const step = async (label, amount) => {
+    if (lost) return new Promise(() => {});
     loadText.textContent = label;
     river.loading(amount);
     await new Promise((r) => setTimeout(r, 30));
@@ -138,7 +139,19 @@ async function start(renderer) {
     study?.resize(width, height);
     river.layout();
   }
-  window.addEventListener('resize', resize);
+  window.addEventListener('resize', () => {
+    // Turning a phone changes where each place is best seen from, so a parked boat moves along with it.
+    const at = mode === 'river' && entered && !scroll.tween ? hub.activeChapter : null;
+    const parked = at && Math.abs(scroll.p - stopFor.last) < 0.012;
+    resize();
+    if (at) {
+      if (parked) {
+        scroll.jump(stopFor(at));
+        hub.snap();
+      }
+      stopFor.last = stopFor(at);
+    }
+  });
   resize();
 
   /* ---------- The study is only fetched once the river is running ---------- */
@@ -231,11 +244,13 @@ async function start(renderer) {
     sheetBody.replaceChildren(sheetFor(ch));
     sheet.setAttribute('aria-label', ch.title);
     sheet.scrollTop = 0;
+    $('[data-desk]').hidden = true;
     ratioNext = roomDpr();
     hub.doorway(ch, compositor.uniforms.uCentre.value);
     study.playIntro(ch, paused);
     // Look at something on the desk and the page beside it opens to match.
     study.onFocus = (id) => {
+      $('[data-desk]').hidden = !id;
       sheetBody.replaceChildren(id ? detailFor(id, (to) => leaveWorld(() => travel(stopFor(to)))) : sheetFor(ch));
       sheet.scrollTop = 0;
     };
@@ -277,6 +292,10 @@ async function start(renderer) {
   }
   enterBtn.addEventListener('click', () => enterWorld(hub.activeChapter));
   $('[data-leave]').addEventListener('click', () => leaveWorld());
+  $('[data-desk]').addEventListener('click', () => {
+    study.back();
+    $('[data-leave]').focus({ preventScroll: true });
+  });
   $('#gl').addEventListener('click', (e) => {
     if (mode !== 'world' || portal.v < 0.9) return;
     study.click(still.set((e.clientX / width) * 2 - 1, 1 - (e.clientY / height) * 2));
@@ -298,6 +317,7 @@ async function start(renderer) {
   function showChapter(ch) {
     if (ch === shown) return;
     shown = ch;
+    if (ch) stopFor.last = stopFor(ch);
     // A reload comes back to the same stretch of river.
     if (entered) history.replaceState(null, '', ch ? `#${ch.id}` : location.pathname + location.search);
     clearTimeout(swap);
@@ -310,6 +330,7 @@ async function start(renderer) {
         $('[data-ch-native]').textContent = ch.native;
         $('[data-ch-years]').textContent = ch.when;
         $('[data-ch-line]').textContent = ch.line;
+        $('[data-now]').textContent = `${ch.title}, ${ch.when}. ${ch.line}`;
         enterBtn.hidden = !ch.enterable;
         if (!entering) enterBtn.textContent = 'Step inside';
         $('[data-ch-inside]').textContent = insideOf(ch);
@@ -333,8 +354,9 @@ async function start(renderer) {
   function travel(to) {
     const far = to - scroll.p;
     clearMist();
+    quiet = 0;
     if (calm || paused) return scroll.jump(to), hub.snap();
-    if (Math.abs(far) < 0.3) return scroll.goTo(to, Math.min(7.5, Math.max(2.2, Math.abs(far) * 28)));
+    if (Math.abs(far) < 0.3) return scroll.goTo(to, Math.min(9, Math.max(2.2, Math.abs(far) * 36)));
     const way = Math.sign(far);
     scroll.goTo(scroll.p + way * 0.03, 1.2, 'power1.in');
     gsap.to(mist, {
@@ -372,7 +394,7 @@ async function start(renderer) {
 
   /* ---------- Resolution follows the frame rate ---------- */
 
-  const perf = { wait: 2.5, time: 0, frames: 0, slow: 0, fast: 0, before: 0, pixels: true, grass: 1, regrown: false };
+  const perf = { wait: 2.5, time: 0, frames: 0, slow: 0, fast: 0, worst: 0, best: 1, ceiling: maxDpr, before: 0, pixels: true, grass: 1, regrown: false };
   function adapt(dt) {
     if (mode !== 'river' || quiet > 60) return;
     // A gap this long is a tab switch or a one-off stall, not a slow device.
@@ -384,13 +406,21 @@ async function start(renderer) {
     if ((perf.wait -= dt) > 0) return;
     perf.time += dt;
     perf.frames++;
+    perf.worst = Math.max(perf.worst, dt);
+    perf.best = Math.min(perf.best, dt);
     if (perf.time < 1.2) return;
     const fps = perf.frames / perf.time;
+    // An even 30 a second is a battery saver at work, not a struggling device: leave the picture alone.
+    const saver = fps > 28.5 && fps < 31.5 && perf.worst - perf.best < 0.008;
+    perf.worst = 0;
+    perf.best = 1;
     perf.time = perf.frames = 0;
+    if (saver && !perf.before) return;
     if (perf.before) {
       // The last cut in resolution bought nothing, so pixels were not the problem: undo it and thin the grass.
       if (fps < perf.before * 1.06) {
         want = Math.min(maxDpr, want / 0.84);
+        perf.ceiling = maxDpr;
         perf.pixels = false;
         hub.pipe.simplify();
         resize();
@@ -405,6 +435,8 @@ async function start(renderer) {
       const sharp = dpr > 1.02;
       if (perf.pixels && (sharp || perf.grass <= 0.4) && dpr > 0.7) {
         perf.before = fps;
+        // This size was too much once; come back to just under it at most.
+        perf.ceiling = Math.min(perf.ceiling, dpr * 0.95);
         want = Math.max(0.7, dpr * 0.84);
         resize();
       } else if (perf.grass > 0.4) {
@@ -413,8 +445,8 @@ async function start(renderer) {
       }
     } else if (perf.fast >= 3) {
       perf.fast = 0;
-      if (want < maxDpr - 0.02) {
-        want = Math.min(maxDpr, want * 1.1);
+      if (want < perf.ceiling - 0.02) {
+        want = Math.min(perf.ceiling, want * 1.1);
         resize();
       } else if (perf.grass < 1 && !perf.regrown) {
         // Tried once: if the device stumbles again, the thin grass stays.
@@ -455,6 +487,7 @@ async function start(renderer) {
     if (!inWorld) {
       const past = scroll.p > stopFor(CHAPTERS[0]) * 0.65;
       opening.style.opacity = entered && !past ? 1 : 0;
+      if (opening.inert !== past) opening.inert = past;
       showChapter(entered && past ? hub.activeChapter : null);
       river.progress(scroll.p, past ? hub.activeChapter : null);
       audio.setPlace(scroll.p);
@@ -512,7 +545,8 @@ async function start(renderer) {
         scroll.locked = aboutOpen();
         if (target) travel(stopFor(target));
         if (!aboutOpen()) $('[data-opening] h1').focus({ preventScroll: true });
-        setTimeout(() => loadStudy().catch(() => {}), 3500);
+        // Phones fetch the room but only build it when the door is pressed: memory is short there.
+        setTimeout(() => (quality.small ? Promise.all([import('./worlds/study.js'), import('./core/bloomPipe.js')]) : loadStudy()).catch(() => {}), 3500);
       });
     }),
   );

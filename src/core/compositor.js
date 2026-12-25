@@ -59,13 +59,13 @@ const fragmentShader = /* glsl */ `
     col = mix(col, col * col * (3.0 - 2.0 * col), 0.48);
     col *= mix(vec3(0.97, 0.99, 1.04), vec3(1.02, 1.0, 0.985), smoothstep(0.1, 0.7, l));
     // Sunlit cloud, plaster and foam reach a clean white instead of cream.
-    col += (1.0 - col) * smoothstep(0.5, 0.95, l) * 0.34;
+    col += (1.0 - col) * smoothstep(0.5, 0.95, l) * 0.27;
     return clamp(col, 0.0, 1.0);
   }
   vec3 river(vec2 uv) {
     vec3 c = texture2D(tA, uv).rgb;
     c = mix(c, texture2D(tBloom, uv).rgb, 0.085);
-    c += texture2D(tRays, uv).rgb * 0.085;
+    c += texture2D(tRays, uv).rgb * 0.068;
     return grade(c);
   }
 

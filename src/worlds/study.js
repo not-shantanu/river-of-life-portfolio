@@ -373,7 +373,7 @@ export function createStudy(renderer, labels, quality) {
   const walnut = new THREE.MeshStandardMaterial({ map: grain, roughness: 0.46, bumpMap: grain, bumpScale: 0.8 });
   const trim = new THREE.MeshStandardMaterial({ color: '#f7f3ea', roughness: 0.55 });
   const blackMetal = new THREE.MeshStandardMaterial({ color: '#1d1d1f', roughness: 0.42, metalness: 0.6 });
-  const alu = new THREE.MeshStandardMaterial({ color: '#c9ccd0', roughness: 0.32, metalness: 0.85 });
+  const alu = new THREE.MeshStandardMaterial({ color: '#c9ccd0', roughness: 0.48, metalness: 0.55 });
   const paper = new THREE.MeshStandardMaterial({ color: '#f6f1e6', roughness: 0.92 });
   const fabric = new THREE.MeshStandardMaterial({ color: '#4c5b55', roughness: 0.95 });
   const ceramic = new THREE.MeshStandardMaterial({ color: '#efe9de', roughness: 0.35 });
@@ -453,6 +453,7 @@ export function createStudy(renderer, labels, quality) {
     m.userData.noShadow = true;
     scene.add(m);
   };
+  ground(-2.35, 0.009, -1.95, 0.75, 0.75, 0.6);
   ground(0.05, 0.007, -2.1, 2.1, 1.3, 0.62);
   ground(0.42, 0.008, -2.1, 0.75, 0.95, 0.6);
   ground(1.55, 0.009, -1.42, 0.85, 0.85, 0.5);
@@ -676,6 +677,10 @@ export function createStudy(renderer, labels, quality) {
   plant.scale.setScalar(1.35);
   scene.add(plant);
   plant.add(lathe([[0, 0], [0.12, 0], [0.15, 0.32], [0.14, 0.32], [0.12, 0.3], [0, 0.3]], terracotta));
+  const soil = new THREE.Mesh(new THREE.CircleGeometry(0.128, 32), new THREE.MeshStandardMaterial({ color: '#2c1e14', roughness: 1, bumpMap: rug.material.bumpMap, bumpScale: 2 }));
+  soil.rotation.x = -Math.PI / 2;
+  soil.position.y = 0.302;
+  plant.add(soil);
   const plantRnd = seeded(5);
   // Long leaves that rise, arch over and taper, each folded along its middle.
   for (let i = 0; i < 17; i++) {
@@ -705,6 +710,10 @@ export function createStudy(renderer, labels, quality) {
   const bounce = new THREE.PointLight('#ffdcb4', 0.9, 5, 1.4);
   bounce.position.set(-0.7, 1.25, -0.6);
   scene.add(bounce);
+  // Daylight from the sky itself, spreading from the window over that side of the room.
+  const daylight = new THREE.PointLight('#dcebff', 2.4, 6.5, 1.5);
+  daylight.position.set(-2.35, 1.85, -0.9);
+  scene.add(daylight);
   const sun = new THREE.DirectionalLight('#ffe6c2', 7.2);
   sun.position.set(-7.5, 3.4, 0.4);
   sun.target.position.set(0, 0.8, -1.8);
@@ -845,6 +854,8 @@ export function createStudy(renderer, labels, quality) {
     update(t, dt, local, pointer, interactive) {
       if (focused) {
         goalPos.fromArray(focused.focus.pos);
+        // A tall screen sees less to the sides, so it stands further back.
+        if (OVERVIEW === TALL) goalPos.z += focused.id === 'board' ? 0.72 : 0.22;
         goalLook.fromArray(focused.focus.look);
       } else {
         goalPos.copy(OVERVIEW.pos);
@@ -860,7 +871,7 @@ export function createStudy(renderer, labels, quality) {
         camera.fov += (goalFov - camera.fov) * k;
         camera.updateProjectionMatrix();
       }
-      if (rate < 3 && camera.position.distanceToSquared(goalPos) < 0.01) rate = 3;
+      if (rate < 3 && camera.position.distanceToSquared(goalPos) < 0.01) rate = Math.min(3, rate + dt * 1.6);
 
       hovered = null;
       if (interactive) {

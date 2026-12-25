@@ -45,7 +45,7 @@ h1:focus-visible { outline: none; box-shadow: none; }
 .label-hot button:focus-visible { outline: 3px solid var(--ink); outline-offset: 0; border-radius: 50%; box-shadow: 0 0 0 6px var(--light); }
 .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: pinch-zoom; }
 
 /* ---------- Buttons ---------- */
 
@@ -97,16 +97,16 @@ h1:focus-visible { outline: none; box-shadow: none; }
 
 .opening, .chapter { position: absolute; left: calc(var(--pad) + var(--sl)); bottom: calc(var(--pad) + 104px + var(--sb)); max-width: min(620px, calc(100vw - 2 * var(--pad))); }
 ::-webkit-scrollbar-button { display: none; }
-.chapter { touch-action: none; isolation: isolate; }
+.chapter { touch-action: pinch-zoom; isolation: isolate; }
 .opening { isolation: isolate; }
 .opening { transition: opacity 0.5s; }
-.opening h1 { font: 400 clamp(58px, 9.4vw, 148px)/0.92 var(--display); letter-spacing: -0.025em; white-space: nowrap; }
+.opening h1 { font: 400 clamp(58px, 8.6vw, 138px)/0.92 var(--display); letter-spacing: -0.025em; white-space: nowrap; }
 .opening p { margin-top: 20px; max-width: 27em; font-size: 19px; text-wrap: pretty; }
 
 .enter span { max-width: 19em; }
 .chapter { transition: opacity 0.45s, transform 0.7s var(--ease); }
 .chapter.off { opacity: 0; transform: translateY(14px); }
-.chapter h2 { font: 400 clamp(46px, 6.2vw, 92px)/1 var(--display); letter-spacing: -0.02em; }
+.chapter h2 { font: 400 clamp(46px, 5.6vw, 82px)/1 var(--display); letter-spacing: -0.02em; }
 .chapter .native { font-size: 0.5em; letter-spacing: 0; white-space: nowrap; }
 .chapter-years { font-weight: 500; font-size: 18px; margin-bottom: 6px; }
 .chapter-line { margin: 14px 0 22px; font-size: 19px; line-height: 1.45; max-width: 30em; text-wrap: pretty; }
@@ -129,6 +129,7 @@ h1:focus-visible { outline: none; box-shadow: none; }
 .river-nav [data-river-line] { opacity: 0.62; }
 .river-nav [data-river-done] { stroke-width: 3; }
 .here { position: absolute; left: 0; top: 0; width: 17px; height: 17px; margin: -8.5px; border-radius: 50%; background: var(--light); box-shadow: 0 1px 8px rgb(10 20 20 / 0.5); }
+.river-nav, .top { touch-action: pinch-zoom; }
 .river-nav li { position: absolute; top: 0; transform: translateX(-50%); }
 .river-nav li::before { content: ''; position: absolute; left: 50%; top: var(--y); width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: var(--light); box-shadow: 0 0 0 2px rgb(8 34 42 / 0.4); }
 .river-nav li:last-child button { margin-right: -10px; }
@@ -153,11 +154,16 @@ h1:focus-visible { outline: none; box-shadow: none; }
   transition: transform 0.9s var(--ease), visibility 0s 0.9s;
 }
 .sheet.open { transform: none; visibility: visible; transition: transform 0.9s var(--ease); }
-[data-scrolls] { scrollbar-width: thin; scrollbar-color: rgb(31 43 38 / 0.35) transparent; }
+[data-scrolls] { scrollbar-width: none; scroll-padding-top: 110px; }
+[data-scrolls]::-webkit-scrollbar { display: none; }
+/* More to read below: the page fades out at its foot. */
+.sheet::after, .about::after { content: ''; display: block; position: sticky; bottom: calc(var(--pad) * -2); height: 54px; margin-top: 10px; background: linear-gradient(transparent, var(--paper)); pointer-events: none; }
 /* The way out never scrolls away. */
-.exit { position: sticky; top: calc(var(--pad) * -1); z-index: 2; margin: calc(var(--pad) * -1) calc(var(--pad) * -0.9) 14px; padding: calc(var(--pad) * 0.8) calc(var(--pad) * 0.9) 14px; background: linear-gradient(var(--paper) 78%, transparent); }
+.exit { display: flex; flex-wrap: wrap; gap: 10px; position: sticky; top: calc(var(--pad) * -1); z-index: 2; margin: calc(var(--pad) * -1) calc(var(--pad) * -0.9) 14px; padding: calc(var(--pad) * 0.8) calc(var(--pad) * 0.9) 14px; background: linear-gradient(var(--paper) 78%, transparent); }
 .back { background: var(--ink); color: var(--light); }
 .back:hover { background: var(--clay); }
+.quiet { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.go:active { transform: scale(0.97); }
 .sheet h2 { font: 400 clamp(44px, 4.6vw, 70px)/1 var(--display); letter-spacing: -0.02em; }
 .sheet .native { font: 400 25px/1.4 var(--display); color: var(--clay); }
 .sheet .lived { margin: 6px 0 30px; color: var(--ink-2); font-size: 18px; }
@@ -243,10 +249,13 @@ h1:focus-visible { outline: none; box-shadow: none; }
   .wide { display: none; }
   .glyph { width: 18px; height: 18px; margin-right: 4px; }
   .tools { gap: 16px; }
-  .ui::before { height: 130px; background: linear-gradient(rgb(8 44 62 / 0.66), rgb(8 44 62 / 0.52) 78px, transparent); }
-  .opening::before, .chapter::before { inset: -70px -60px -40px; background: linear-gradient(transparent, rgb(8 44 58 / 0.27) 110px, rgb(8 44 58 / 0.34) 75%, transparent); }
+  .ui::before { height: 130px; height: 190px; background: linear-gradient(rgb(8 44 62 / 0.6), rgb(8 44 62 / 0.46) 62px, rgb(8 44 62 / 0.26) 108px, rgb(8 44 62 / 0.09) 150px, transparent); }
+  /* The dark sits close around the letters, so the water between them can stay bright. */
+  .top, .opening, .chapter, .river-nav { text-shadow: 0 0 2px rgb(6 30 40 / 0.95), 0 1px 5px rgb(6 30 40 / 0.85), 0 0 16px rgb(6 30 40 / 0.75); }
+  .here { width: 14px; height: 14px; margin: -7px; }
+  .opening::before, .chapter::before { inset: -70px -60px -40px; background: linear-gradient(transparent, rgb(8 44 58 / 0.36) 110px, rgb(8 44 58 / 0.42) 75%, transparent); }
   .chapter.sea::before { inset: -64px -60px -40px; background: linear-gradient(transparent, rgb(8 44 62 / 0.5) 84px, rgb(8 44 62 / 0.5) 75%, transparent); }
-  .opening, .chapter { bottom: calc(var(--pad) + 84px + var(--sb)); }
+  .opening, .chapter { bottom: calc(var(--pad) + 92px + var(--sb)); }
   .opening p, .chapter-line { font-size: 18px; }
   .river-nav li button { font-size: 13px; padding-inline: 4px; min-width: 44px; }
   .river-nav li button { font-size: 13px; }
@@ -281,14 +290,20 @@ h1:focus-visible { outline: none; box-shadow: none; }
 }
 @media (max-height: 400px) and (min-aspect-ratio: 1/1) {
   .chapter-years { display: none; }
+  .chapter .products span { display: none; }
+  .opening, .chapter { bottom: calc(88px + var(--sb)); }
   .chapter h2, .opening h1 { font-size: 38px; }
 }
 @media (max-height: 330px) {
-  .river-nav { display: none; }
+  .river-nav { inset: auto 0 0; height: 44px; background: rgb(8 34 42 / 0.8); overflow-x: auto; }
+  .river-nav svg, .river-nav li::before, .here { display: none; }
+  .river-nav ol { display: flex; }
+  .river-nav li, .river-nav li:first-child, .river-nav li:last-child { position: static; transform: none; margin: 0; }
+  .river-nav li button { min-height: 44px; padding: 0 10px; }
   .tools [data-pause], .tools [data-sound] { font-size: 0; min-width: 44px; justify-content: center; }
   .tools [data-pause]::after { content: none; }
   /* A lot of zoom: the words scroll on their own, over an even shade. */
-  .opening, .chapter { bottom: 14px; max-height: calc(100dvh - 76px); overflow-y: auto; touch-action: pan-y; }
+  .opening, .chapter { bottom: 50px; max-height: calc(100dvh - 108px); overflow-y: auto; touch-action: pan-y pinch-zoom; }
   .opening::before, .chapter::before { display: none; }
   .ui::after { height: 100%; background: rgb(8 34 42 / 0.55); }
   .chapter .products { grid-template-columns: 1fr; }

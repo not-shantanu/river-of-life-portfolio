@@ -10,7 +10,7 @@ export function createBloomPipe(renderer, quality) {
 
   const hdr = new THREE.WebGLRenderTarget(Math.max(1, size.x), Math.max(1, size.y), {
     type: THREE.HalfFloatType,
-    samples: quality.small ? 2 : 4,
+    samples: quality.name === 'low' ? 0 : quality.small ? 2 : 4,
   });
 
   const composer = new EffectComposer(renderer, hdr);
@@ -19,7 +19,7 @@ export function createBloomPipe(renderer, quality) {
   const renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
   composer.addPass(renderPass);
 
-  const bloom = new UnrealBloomPass(size.clone(), 0.05, 0.3, 1.15);
+  const bloom = new UnrealBloomPass(size.clone(), 0.05, 0.3, 1.7);
   composer.addPass(bloom);
 
   return {

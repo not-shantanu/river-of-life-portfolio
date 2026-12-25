@@ -9,7 +9,7 @@ const el = (tag, props = {}, ...kids) => {
 
 // How far before each landmark to stop, so all of it is in the picture. Tall, narrow screens see less
 // to the sides and need to hang back further.
-const LEAD = { childhood: [0.022, 0.058], pune: [0.03, 0.062], mumbai: [0.03, 0.07], hyderabad: [0.058, 0.127], ocean: [0, 0] };
+const LEAD = { childhood: [0.022, 0.058], pune: [0.03, 0.062], mumbai: [0.03, 0.07], hyderabad: [0.066, 0.127], ocean: [0, 0.035] };
 export const stopFor = (ch) => {
   const [wide, tall] = LEAD[ch.id];
   const a = window.innerWidth / window.innerHeight;
@@ -88,7 +88,26 @@ const rolesIn = (place) => PROFILE.experience.filter((e) => e.place === place &&
 const studiesIn = (place) => PROFILE.education.filter((e) => e.place === place).map(study);
 const COMPANY = 'Netnimbus Technologies';
 const company = PROFILE.experience.find((e) => e.org === 'Netnimbus Technologies');
-const entries = (city, level) => [...rolesIn(city), ...studiesIn(city)].map((e) => role(e, level));
+// One company, one entry: a promotion or a merger continues the same work rather than starting a new job.
+function together(list) {
+  const out = [];
+  for (const e of list) {
+    const same = out.find((o) => o.org === e.org || (o.org === 'Seismic' && e.org === 'Highspot'));
+    if (!same) {
+      out.push({ ...e });
+      continue;
+    }
+    if (e.org === 'Highspot') {
+      const [from] = e.years.split(' — ');
+      Object.assign(same, { org: 'Highspot, now Seismic', years: `${from} — Present`, note: `With Seismic since ${same.years.split(' — ')[0]}, as Highspot merges into it.`, highlights: e.highlights });
+    } else {
+      if (e.title !== same.title) same.title = `${same.title}, ${e.title}`;
+      same.years = `${e.years.split(' — ')[0]} — ${same.years.split(' — ')[1]}`;
+    }
+  }
+  return out;
+}
+const entries = (city, level) => [...together(rolesIn(city)), ...studiesIn(city)].map((e) => role(e, level));
 
 export function sheetFor(ch) {
   const f = document.createDocumentFragment();
@@ -134,13 +153,19 @@ export function detailFor(id, onGo) {
 }
 
 /** What waits behind "Step inside", in one line. */
-export const insideOf = (ch) => (ch.city ? [...new Set([...rolesIn(ch.city), ...studiesIn(ch.city)].map((e) => e.org.replace(/^.*\((.*)\)$/, '$1')))].slice(0, 2).join(', ') : '');
+export const insideOf = (ch) =>
+  ({
+    childhood: 'School, and later my own company',
+    pune: 'Engineering, and my first design jobs',
+    mumbai: 'Tiny Command, AI prototyping, user tests',
+    hyderabad: 'AI audio, integrations, design system',
+  })[ch.id] ?? '';
 
 export function fillProducts(root) {
   const short = {
     SearchQuik: 'Find files by what is inside them',
-    Gridport: 'Bring CSV data into Figma',
-    'Reapply.today': 'Job emails and résumés that get read',
+    Gridport: 'A Figma plugin for CSV data',
+    'Reapply.today': 'AI job emails and readable résumés',
     Netnimbus: 'My company: data for AI, web and app design',
   };
   root.append(...PROFILE.projects.map((p) => el('li', {}, el('a', { href: p.url, target: '_blank', rel: 'noopener' }, el('b', { textContent: p.name }), el('span', { textContent: short[p.name] ?? '' })))));

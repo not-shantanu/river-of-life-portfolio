@@ -16,23 +16,22 @@ export function createAudio() {
   function noiseBuffer(brown, seconds) {
     const over = ctx.sampleRate / 2;
     const len = Math.round(ctx.sampleRate * seconds);
-    const data = new Float32Array(len + over);
-    let last = 0;
-    for (let i = 0; i < data.length; i++) {
-      const white = Math.random() * 2 - 1;
-      if (brown) {
+    const buffer = ctx.createBuffer(2, len, ctx.sampleRate);
+    // Left and right are different noise, which is what makes it sound wide instead of inside your head.
+    for (let side = 0; side < 2; side++) {
+      const data = new Float32Array(len + over);
+      let last = 0;
+      for (let i = 0; i < data.length; i++) {
+        const white = Math.random() * 2 - 1;
         last = (last + 0.02 * white) / 1.02;
-        data[i] = last * 3.5;
-      } else {
-        data[i] = white;
+        data[i] = brown ? last * 3.5 : white;
       }
+      for (let i = 0; i < over; i++) {
+        const k = i / over;
+        data[i] = data[i] * Math.sqrt(k) + data[len + i] * Math.sqrt(1 - k);
+      }
+      buffer.copyToChannel(data.subarray(0, len), side);
     }
-    for (let i = 0; i < over; i++) {
-      const k = i / over;
-      data[i] = data[i] * Math.sqrt(k) + data[len + i] * Math.sqrt(1 - k);
-    }
-    const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
-    buffer.copyToChannel(data.subarray(0, len), 0);
     return buffer;
   }
 
@@ -113,6 +112,10 @@ export function createAudio() {
     if (!enabled || indoors || world > 2) return;
     const notes = 2 + Math.floor(Math.random() * 3);
     let t = ctx.currentTime;
+    // Each bird sings from its own place on the banks.
+    const from = ctx.createStereoPanner();
+    from.pan.value = Math.random() * 1.6 - 0.8;
+    from.connect(master);
     for (let i = 0; i < notes; i++) {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
@@ -123,7 +126,7 @@ export function createAudio() {
       g.gain.setValueAtTime(0, t);
       g.gain.linearRampToValueAtTime(0.025, t + 0.015);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
-      osc.connect(g).connect(master);
+      osc.connect(g).connect(from);
       osc.start(t);
       osc.stop(t + 0.15);
       t += 0.12 + Math.random() * 0.08;
@@ -162,7 +165,7 @@ export function createAudio() {
     /** `v` is travel speed; inside the study the river is a murmur through the window. */
     setEnergy(v, inside = false) {
       if (!ctx || !enabled) return;
-      if (indoors !== inside) muffle.frequency.setTargetAtTime(inside ? 260 : 18000, ctx.currentTime, 0.35);
+      if (indoors !== inside) muffle.frequency.setTargetAtTime(inside ? 650 : 18000, ctx.currentTime, 0.35);
       indoors = inside;
       master.gain.setTargetAtTime(inside ? 0.2 : 0.28 + Math.min(v * 12, 1) * 0.2, ctx.currentTime, 0.4);
     },

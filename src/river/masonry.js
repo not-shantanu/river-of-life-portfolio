@@ -67,7 +67,7 @@ export function masonryMaterial(color, { roughness = 0.88, streaks = 1, course =
           float keep = vertical * (1.0 - smoothstep(0.18, 0.5, max(fw.x, fw.y)));
           diffuseColor.rgb *= 1.0 + (masonHash(vec3(floor(q), 5.0)) - 0.5) * 0.26 * keep * facing;
           diffuseColor.rgb *= 1.0 - line * uCourse.y * keep;
-          relief = (masonHash(vec3(floor(q), 5.0)) * 0.35 - line) * uCourse.x * 0.1 * keep;
+          relief = (masonHash(vec3(floor(q), 5.0)) * 0.35 - line) * uCourse.x * 0.1 * keep * facing;
         }
         // Ground damp and soot creep up the base.
         diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(0.0, 2.5, vMasonY - masonNoise(vMason * 0.6) * 1.5));`,
@@ -83,7 +83,7 @@ export function masonryMaterial(color, { roughness = 0.88, streaks = 1, course =
           float det = dot(px, r1);
           vec3 slopeN = sign(det) * (dFdx(high) * r1 + dFdy(high) * r2);
           // Seen edge-on there is nothing to measure the slope with, so the face stays plain there.
-          float square = smoothstep(0.12, 0.45, dot(normal, normalize(vViewPosition)));
+          float square = smoothstep(0.35, 0.7, dot(normal, normalize(vViewPosition)));
           vec3 raised = normalize(max(abs(det), 1e-7) * normal - slopeN);
           normal = normalize(mix(normal, raised, square * step(0.2, dot(raised, normal))));
         }`,

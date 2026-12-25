@@ -241,7 +241,7 @@ export function createForest(renderer, shared, tex, quality, { avoid = [], sight
     if (d < -1.4 && Math.abs(x - riverX(z)) < 4.5) return null;
     const r = random();
     const scale = (r < 0.05 ? 1.4 + random() * 1.5 : r < 0.25 ? 0.5 + random() * 0.6 : 0.09 + random() * 0.3) * (d < 0 ? 0.8 : 1);
-    return { x, z, y: h - scale * (0.34 + slope * 0.4), t, scale, yaw: random() * 6.283, tilt: (random() - 0.5) * 0.35, roll: (random() - 0.5) * 0.35, tall: 0.85 + random() * 0.6 };
+    return { x, z, y: h - scale * (0.44 + slope * 0.5), t, scale, yaw: random() * 6.283, tilt: (random() - 0.5) * 0.35, roll: (random() - 0.5) * 0.35, tall: 0.85 + random() * 0.6 };
   });
   rocks.forEach((it) => {
     moodAt(it.t, mood);

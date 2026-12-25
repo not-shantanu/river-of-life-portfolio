@@ -68,7 +68,7 @@ export function createBoat(shared) {
   let pace = 0;
   let way = 0;
   let lag = 0;
-  let back = 0;
+  let back = 1;
   let z = 0;
   return {
     mesh,
@@ -78,24 +78,26 @@ export function createBoat(shared) {
       way = lag = sway = pace = 0;
     },
     wake: new THREE.Vector4(0, 0, 0, -1),
-    update(t, dt, camZ, speed, portrait = 0, progress = 0) {
+    update(t, dt, camZ, speed, portrait = 0, progress = 0, lift = 0) {
       // A wheel notch is a jolt; a boat answers it slowly.
       pace += (Math.abs(speed) - pace) * (1 - Math.exp(-dt * 2.2));
       way += (speed - way) * (1 - Math.exp(-dt * 1.4));
       // It hangs back when you set off and runs on a little when you stop.
       lag += (Math.max(-3, Math.min(3, (speed - way) * 90)) - lag) * (1 - Math.exp(-dt * 3));
       const sea = Math.max(0, Math.min(1, (progress - 0.86) / 0.08));
-      z = camZ - 14 - portrait * 6.5 - sea * 5 + lag - Math.sin(t * 0.23) * 0.5;
+      z = camZ - 14 - lift * 34 - portrait * 6.5 - sea * (5 + portrait * 16) + lag - Math.sin(t * 0.23) * 0.5;
       const under = Math.min(Math.abs(way) * 30, 1);
       this.trail = 0.34 + 0.66 * under;
-      back += ((way < -0.004 ? 1 : 0) - back) * (1 - Math.exp(-dt * 1.6));
+      // Going back upstream it simply drifts astern: the wake dies away, then forms on the other side.
+      back += (Math.max(-1, Math.min(1, 1 - Math.max(0, -way) * 260)) - back) * (1 - Math.exp(-dt * 2.5));
+      this.trail *= Math.min(1, Math.abs(back) * 1.4);
       const w = Math.min(halfWidth(z) * 0.28, 2.4);
       const x = riverX(z) + (Math.sin(t * 0.31) * w * 0.4 + w * 0.12) * (1 - portrait) - Math.exp(-(((progress - 0.05) / 0.05) ** 2)) * w * 0.75;
       const heading = Math.atan2(riverX(z - 3) - riverX(z + 3), -6);
       sway += (Math.min(pace * 8, 0.25) - sway) * Math.min(1, dt * 2);
       mesh.position.set(x, -0.05 + Math.sin(t * 1.3) * 0.025, z);
-      mesh.rotation.set(Math.sin(t * 1.1) * 0.05 - sway * 0.2, heading + Math.PI * (1 + back) + 0.62 - under * 0.42 + Math.sin(t * 0.4) * (0.2 - under * 0.12), Math.sin(t * 0.9 + 1) * 0.07);
-      const turned = back > 0.5 ? -1 : 1;
+      mesh.rotation.set(Math.sin(t * 1.1) * 0.05 - sway * 0.2, heading + Math.PI + 0.62 - under * 0.42 + Math.sin(t * 0.4) * (0.2 - under * 0.12), Math.sin(t * 0.9 + 1) * 0.07);
+      const turned = back < 0 ? -1 : 1;
       this.wake.set(x, z, Math.sin(heading) * turned, Math.cos(heading) * turned);
     },
   };

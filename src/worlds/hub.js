@@ -148,7 +148,7 @@ export async function createHub(renderer, quality, onStep = () => {}) {
             // tops, and swallowed by dark interiors so archways stay deep.
             vec3 bn = inverseTransformDirection(normal, viewMatrix);
             float lit = clamp(0.78 - 0.5 * bn.y + 0.3 * bn.z, 0.25, 1.35) * smoothstep(0.015, 0.16, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)));
-            reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * 1.15 + diffuseColor.rgb * uSunBounce * vec3(0.096, 0.087, 0.077) * lit;`);
+            reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * 1.15 + diffuseColor.rgb * uSunBounce * vec3(0.118, 0.106, 0.092) * lit;`);
       }
       s.fragmentShader = s.fragmentShader
         .replace('void main() {', `${airGLSL}\nvoid main() {`)
@@ -266,7 +266,7 @@ export async function createHub(renderer, quality, onStep = () => {}) {
         const to = k === 'ext' ? u.uExt.value : u.uScatter.value;
         to.set(...WATERS[i][k].map((v, c) => lerp(v, WATERS[i + 1][k][c], f)));
       });
-      sky.uniforms.uAir.value.set(lerp(0.00135, 0.001, smoothstep(pos, 3, 4)) * (1 - lift * 0.45), 90);
+      sky.uniforms.uAir.value.set(lerp(0.00115, 0.00095, smoothstep(pos, 3, 4)) * (1 - lift * 0.45), 90);
 
       const speed = dt > 0 && lastT >= 0 ? (progress - lastT) / dt : 0;
       lastT = progress;
@@ -328,8 +328,8 @@ export async function createHub(renderer, quality, onStep = () => {}) {
       terrain.userData.update(camera.position);
       grass.userData.update(camera.position.x, camera.position.z);
       forest.userData.update(camera.position.x, camera.position.z);
-      boat.update(t, dt, camera.position.z, speed, portrait, progress);
-      boat.mesh.visible = lift < 0.9;
+      boat.update(t, dt, camera.position.z, speed, portrait, progress, lift);
+      boat.mesh.visible = true;
       birds.update(camera);
       water.userData.update(camera);
       const z = -progress * LEN;

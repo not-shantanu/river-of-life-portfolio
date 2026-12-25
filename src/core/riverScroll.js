@@ -15,6 +15,8 @@ export function createRiverScroll() {
     if (s.locked) return;
     kill();
     s.onInput?.();
+    // Turning round takes effect at once instead of first using up the distance still owed.
+    if (v * (s.target - s.p) < 0) s.target = s.p;
     s.target = clamp(s.target + v);
   };
 
@@ -27,7 +29,8 @@ export function createRiverScroll() {
   window.addEventListener(
     'wheel',
     (e) => {
-      if (scrollsItself(e)) return;
+      // Ctrl and wheel, or a trackpad pinch, belongs to the browser's zoom.
+      if (e.ctrlKey || scrollsItself(e)) return;
       e.preventDefault();
       push(e.deltaY * 0.00008 * (e.deltaMode === 1 ? 30 : 1));
     },
@@ -50,7 +53,7 @@ export function createRiverScroll() {
   window.addEventListener(
     'touchmove',
     (e) => {
-      if (touchY === null || scrollsItself(e)) return;
+      if (touchY === null || e.touches.length > 1 || scrollsItself(e)) return;
       const y = e.touches[0].clientY;
       push((touchY - y) * 0.00026);
       touchY = y;
@@ -114,10 +117,10 @@ export function createRiverScroll() {
     if (!s.tween) {
       // However hard the wheel is spun, the boat stays a boat.
       // The limit itself builds up over a moment, so setting off is gentle too.
-      top += ((Math.abs(s.target - s.p) > 0.002 ? 0.06 : 0.02) - top) * (1 - Math.exp(-dt * 2.5));
+      top += ((Math.abs(s.target - s.p) > 0.002 ? 0.045 : 0.02) - top) * (1 - Math.exp(-dt * 2.5));
       const most = top * dt;
       s.p += Math.max(-most, Math.min(most, (s.target - s.p) * (1 - Math.exp(-dt * 3))));
-      s.target = Math.max(s.p - 0.12, Math.min(s.p + 0.12, s.target));
+      s.target = Math.max(s.p - 0.065, Math.min(s.p + 0.065, s.target));
     }
     s.vel = dt > 0 ? (s.p - before) / dt : 0;
     before = s.p;
