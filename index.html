@@ -21,27 +21,28 @@
       <header class="top">
         <button class="name" data-open-about>
           <strong>Shantanu Khoraskar</strong>
-          <span>Product Designer II, Seismic</span>
+          <span>Product Designer II<span class="wide">, Seismic</span></span>
         </button>
         <div class="tools">
-          <button class="text-btn" data-sound aria-pressed="false"><i class="mark" aria-hidden="true"></i>Sound</button>
-          <button class="text-btn" data-pause aria-pressed="false"><i class="mark" aria-hidden="true"></i>Pause motion</button>
+          <button class="text-btn" data-sound aria-pressed="false"><svg class="glyph" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l4 3.5v-11L6 8z" fill="currentColor" /><path class="on" d="M13 7.2a4 4 0 0 1 0 5.6M15.3 5a7 7 0 0 1 0 10" /><path class="off" d="m13 8 4 4m0-4-4 4" /></svg>Sound</button>
+          <button class="text-btn" data-pause aria-pressed="false" aria-label="Pause motion"><svg class="glyph" viewBox="0 0 20 20" aria-hidden="true"><path class="off" d="M7 5v10M13 5v10" /><path class="on" d="M7 4.5v11l8.5-5.5z" fill="currentColor" /></svg>Pause<span class="wide">&nbsp;motion</span></button>
           <button class="text-btn" data-open-about>About</button>
         </div>
       </header>
 
       <main>
         <section class="opening" data-opening>
-          <h1>River of Life</h1>
-          <p>One sunny day on the water, from Nanded to the open sea. <span data-how>Scroll</span> to drift.</p>
+          <h1 tabindex="-1">River of Life</h1>
+          <p>I design content, analytics and AI tools. Follow the river from Nanded to the sea to see how I got here. <span data-how>Scroll</span> to drift.</p>
         </section>
 
         <section class="chapter" data-chapter aria-live="polite" data-scrolls hidden>
           <p class="chapter-years" data-ch-years></p>
           <h2><span data-ch-title></span> <span class="native" lang="mr" data-ch-native></span></h2>
           <p class="chapter-line" data-ch-line></p>
-          <button class="go" data-enter-btn>Step inside</button>
+          <p class="enter"><button class="go" data-enter-btn>Step inside</button> <span data-ch-inside></span></p>
           <ul class="products" data-products hidden></ul>
+          <p class="contact" data-ch-contact hidden>Want to work together? Find me on <a href="https://www.linkedin.com/in/shantanukhoraskar" target="_blank" rel="noopener">LinkedIn</a> or <a href="https://dribbble.com/Shantanu_k" target="_blank" rel="noopener">Dribbble</a>.</p>
         </section>
       </main>
 
@@ -57,16 +58,17 @@
 
     <div id="labels" data-labels></div>
 
-    <section class="sheet" data-sheet data-scrolls aria-label="Chapter" inert>
+    <section class="sheet" data-sheet data-scrolls aria-label="Chapter">
       <div class="exit"><button class="go back" data-leave>Back to the river</button></div>
+      <p class="said" data-said role="status"></p>
       <div data-sheet-body></div>
     </section>
 
-    <aside class="about" data-about data-scrolls role="dialog" aria-modal="true" aria-labelledby="about-title" inert>
+    <aside class="about" data-about data-scrolls role="dialog" aria-modal="true" aria-labelledby="about-title">
       <div class="exit"><button class="go back close" data-close-about>Close</button></div>
       <h2 id="about-title">Shantanu Khoraskar</h2>
       <p class="lead">
-        I'm a product designer in Hyderabad. I trained as a mechanical engineer in Pune, became a designer while I was still studying, and now work on
+        I’m a product designer in Hyderabad. I trained as a mechanical engineer in Pune, became a designer while I was still studying, and now work on
         content, analytics and AI tools at Highspot, which is merging into Seismic. In my own time I build products of my own.
       </p>
       <div data-about-body>

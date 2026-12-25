@@ -83,18 +83,47 @@ const textures = {};
 
 /** Painted leaf-cluster card for a species, cached. */
 export function leafTexture(kind) {
-  if (kind === 'bush' || kind === 'neem' || kind === 'babul') kind = 'leafy';
+  if (kind === 'bush') kind = 'leafy';
   if (textures[kind]) return textures[kind];
   // Drawn in 512 units on a 2x canvas so close-up canopies stay sharp.
   const size = 512;
   const [c, ctx] = canvas(size * 2);
   ctx.scale(2, 2);
-  const random = rng({ leafy: 3, blossom: 7, gulmohar: 11, palm: 17, banyan: 23, ashoka: 31 }[kind]);
+  const random = rng({ leafy: 3, neem: 5, babul: 13, blossom: 7, gulmohar: 11, palm: 17, banyan: 23, ashoka: 31 }[kind]);
 
   if (kind === 'leafy') {
     // Neem / mango: dense dark olive leaves with a few sunlit yellow-green ones.
     broadLeaves(ctx, random, size, 330, { hue: [74, 92], sat: [36, 52], light: [22, 34] });
     broadLeaves(ctx, random, size, 90, { hue: [68, 82], sat: [44, 58], light: [34, 44] });
+  } else if (kind === 'neem') {
+    // Neem: drooping sprays of narrow, slightly curved leaflets.
+    for (let i = 0; i < 74; i++) {
+      const [x, y] = clusterPoint(random, size);
+      const dir = Math.PI / 2 + (random() - 0.5) * 1.7;
+      const len = 62 + random() * 44;
+      const l = 20 + random() * 20;
+      for (let k = 1; k < 9; k++) {
+        const px = x + Math.cos(dir) * ((len * k) / 9);
+        const py = y - size * 0.06 + Math.sin(dir) * ((len * k) / 9);
+        for (const side of [-1, 1]) leaf(ctx, px, py, 21 - k * 0.9, 3.6, dir - Math.PI / 2 + side * 0.95, hsl(82 + random() * 14, 38 + random() * 14, l), null);
+      }
+    }
+  } else if (kind === 'babul') {
+    // Babul: tiny feathery leaflets on grey twigs, with sky between them.
+    for (let i = 0; i < 88; i++) {
+      const [x, y, a] = clusterPoint(random, size);
+      const dir = a + (random() - 0.5) * 1.6;
+      const len = 34 + random() * 30;
+      const l = 26 + random() * 18;
+      ctx.strokeStyle = hsl(40, 12, 34);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(dir) * len, y + Math.sin(dir) * len);
+      ctx.stroke();
+      for (let k = 1; k < 10; k++)
+        for (const side of [-1, 1]) leaf(ctx, x + (Math.cos(dir) * len * k) / 10, y + (Math.sin(dir) * len * k) / 10, 10, 2.8, dir - Math.PI / 2 + side * 1.2, hsl(70 + random() * 14, 24 + random() * 12, l), null);
+    }
   } else if (kind === 'banyan') {
     // Banyan: broad, leathery, deep green ovals.
     broadLeaves(ctx, random, size, 300, { hue: [86, 102], sat: [32, 46], light: [19, 30] });
@@ -147,7 +176,7 @@ export function leafTexture(kind) {
       for (const sgn of [-1, 1]) {
         const l = 26 + random() * 16;
         // Leaflets angle outward and towards the frond tip.
-        leaf(ctx, size / 2, y, len * (0.86 + random() * 0.2), 4.4, -sgn * (0.92 + random() * 0.2), hsl(66 + random() * 18, 44 + random() * 15, l + 4), null);
+        leaf(ctx, size / 2, y, len * (0.86 + random() * 0.2), 5.4, -sgn * (0.92 + random() * 0.2), hsl(66 + random() * 18, 44 + random() * 15, l + 4), null);
       }
     }
     ctx.strokeStyle = hsl(55, 35, 40);
@@ -497,7 +526,7 @@ function palm(seed) {
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
       s.crossVectors(d, UP).normalize();
-      const w = 0.78 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.1 + 0.04)), 0.7) + 0.05;
+      const w = 0.95 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.1 + 0.04)), 0.7) + 0.05;
       n.crossVectors(s, d).normalize().lerp(UP, 0.4).normalize();
       const fold = w * 0.34;
       const shade = 0.6 + 0.4 * t;
@@ -521,11 +550,18 @@ function palm(seed) {
 function bush(seed) {
   const random = rng(seed);
   const points = [];
+  // Three uneven lobes leaning apart, and a few shoots that got ahead of the rest.
+  const lobes = Array.from({ length: 3 }, (_, k) => {
+    const a = (k / 3) * Math.PI * 2 + random() * 1.4;
+    return { x: Math.cos(a) * (0.35 + random() * 0.4), z: Math.sin(a) * (0.35 + random() * 0.4), r: 0.5 + random() * 0.45, h: 0.6 + random() * 0.75 };
+  });
   for (let i = 0; i < 74; i++) {
     const a = random() * Math.PI * 2;
+    const l = lobes[i % 3];
     const y = random();
-    const r = Math.sqrt(1 - y * y * 0.8) * (0.55 + random() * 0.45);
-    points.push(new THREE.Vector3(Math.cos(a) * r * 1.25, 0.15 + y * 1.15, Math.sin(a) * r * 1.1));
+    const r = Math.sqrt(1 - y * y * 0.8) * (0.5 + random() * 0.6) * l.r;
+    const shoot = i % 12 === 0 ? 1.35 : 1;
+    points.push(new THREE.Vector3(l.x + Math.cos(a) * r * 1.25, (0.12 + y * l.h * 1.2) * shoot, l.z + Math.sin(a) * r * 1.1));
   }
   const spec = { spread: 0.16, size: 0.95, flatten: 1 };
   const leaves = leafCards(points, spec, random);

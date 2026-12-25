@@ -47,25 +47,35 @@ export function createBoat(shared) {
     s.uniforms.uSunColor = shared.uSunColor;
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uSunColor;')
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * 0.075;');
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse += diffuseColor.rgb * uSunColor * (0.1 + 0.05 * smoothstep(0.1, 0.9, vMapUv.y));');
   };
   mesh.scale.setScalar(1);
   let sway = 0;
   let pace = 0;
+  let way = 0;
+  let lag = 0;
   let z = 0;
   return {
     mesh,
+    /** How strongly it parts the water, 0..1. */
+    trail: 0.2,
     wake: new THREE.Vector4(0, 0, 0, -1),
     update(t, dt, camZ, speed, portrait = 0, progress = 0) {
       // A wheel notch is a jolt; a boat answers it slowly.
       pace += (Math.abs(speed) - pace) * (1 - Math.exp(-dt * 2.2));
-      z = camZ - 14 - portrait * 9 - Math.min(pace * 60, 3) - Math.sin(t * 0.23) * 0.5;
+      way += (speed - way) * (1 - Math.exp(-dt * 1.4));
+      // It hangs back when you set off and runs on a little when you stop.
+      lag += (Math.max(-3, Math.min(3, (speed - way) * 90)) - lag) * (1 - Math.exp(-dt * 3));
+      const sea = Math.max(0, Math.min(1, (progress - 0.86) / 0.08));
+      z = camZ - 14 - portrait * 6.5 - sea * 5 + lag - Math.sin(t * 0.23) * 0.5;
+      const under = Math.min(Math.abs(way) * 30, 1);
+      this.trail = 0.18 + 0.82 * under;
       const w = Math.min(halfWidth(z) * 0.28, 2.4);
       const x = riverX(z) + (Math.sin(t * 0.31) * w * 0.4 + w * 0.12) * (1 - portrait) - Math.exp(-(((progress - 0.05) / 0.05) ** 2)) * w * 0.75;
       const heading = Math.atan2(riverX(z - 3) - riverX(z + 3), -6);
       sway += (Math.min(pace * 8, 0.25) - sway) * Math.min(1, dt * 2);
       mesh.position.set(x, -0.05 + Math.sin(t * 1.3) * 0.025, z);
-      mesh.rotation.set(Math.sin(t * 1.1) * 0.05 - sway * 0.2, heading + Math.PI + 0.62 + Math.sin(t * 0.4) * 0.2, Math.sin(t * 0.9 + 1) * 0.07);
+      mesh.rotation.set(Math.sin(t * 1.1) * 0.05 - sway * 0.2, heading + Math.PI + 0.62 - under * 0.42 + Math.sin(t * 0.4) * (0.2 - under * 0.12), Math.sin(t * 0.9 + 1) * 0.07);
       this.wake.set(x, z, Math.sin(heading), Math.cos(heading));
     },
   };

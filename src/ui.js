@@ -9,7 +9,7 @@ const el = (tag, props = {}, ...kids) => {
 
 // How far before each landmark to stop, so all of it is in the picture. Tall, narrow screens see less
 // to the sides and need to hang back further.
-const LEAD = { childhood: [0.028, 0.06], pune: [0.03, 0.061], mumbai: [0.03, 0.07], hyderabad: [0.034, 0.113], ocean: [0, 0] };
+const LEAD = { childhood: [0.028, 0.06], pune: [0.03, 0.062], mumbai: [0.03, 0.07], hyderabad: [0.047, 0.127], ocean: [0, 0] };
 export const stopFor = (ch) => {
   const [wide, tall] = LEAD[ch.id];
   const a = window.innerWidth / window.innerHeight;
@@ -77,7 +77,7 @@ export function drawRiver() {
 
 function role({ title, org, years, note, highlights }, level = 'h3') {
   const dates = years.replace('—', 'to');
-  const n = el('div', { className: 'role' }, el(level, { textContent: org }), el('div', { className: 'when', textContent: `${title}, ${dates}` }));
+  const n = el('div', { className: 'role' }, el(level, { textContent: org }), el('div', { className: 'when' }, el('b', { textContent: title }), el('span', { textContent: dates })));
   if (note) n.append(el('p', { textContent: note }));
   if (highlights) n.append(el('ul', {}, ...highlights.map((h) => el('li', { textContent: h }))));
   return n;
@@ -86,6 +86,7 @@ function role({ title, org, years, note, highlights }, level = 'h3') {
 const study = ({ school, degree, years }) => ({ title: degree.replace(' — ', ', '), org: school, years });
 const rolesIn = (place) => PROFILE.experience.filter((e) => e.place === place && e.org !== 'Netnimbus Technologies');
 const studiesIn = (place) => PROFILE.education.filter((e) => e.place === place).map(study);
+const company = PROFILE.experience.find((e) => e.org === 'Netnimbus Technologies');
 const entries = (city, level) => [...rolesIn(city), ...studiesIn(city)].map((e) => role(e, level));
 
 export function sheetFor(ch) {
@@ -100,17 +101,22 @@ export function fillAbout(root) {
   root.replaceChildren();
   for (const ch of [...CHAPTERS].reverse()) if (ch.city) root.append(el('h3', { textContent: ch.title }), ...entries(ch.city, 'h4'));
   root.append(
+    el('h3', { textContent: 'My company' }),
+    role(company, 'h4'),
     el('h3', { textContent: 'Things I build and ship myself' }),
-    ...PROFILE.projects.map((p) => el('div', { className: 'role' }, el('h4', {}, el('a', { href: p.url, target: '_blank', rel: 'noopener', textContent: p.name })), el('p', { textContent: p.note }))),
+    ...PROFILE.projects.filter((p) => p.name !== 'Netnimbus').map((p) => el('div', { className: 'role' }, el('h4', {}, el('a', { href: p.url, target: '_blank', rel: 'noopener', textContent: p.name })), el('p', { textContent: p.note }))),
   );
 }
+
+/** What waits behind "Step inside", in one line. */
+export const insideOf = (ch) => (ch.city ? [...new Set([...rolesIn(ch.city), ...studiesIn(ch.city)].map((e) => e.org.replace(/^.*\((.*)\)$/, '$1')))].slice(0, 2).join(', ') : '');
 
 export function fillProducts(root) {
   const short = {
     SearchQuik: 'Find files by what is inside them',
     Gridport: 'Bring CSV data into Figma',
     'Reapply.today': 'Job emails and résumés that get read',
-    Netnimbus: 'My company: data licensing for AI',
+    Netnimbus: 'The company I founded in 2023',
   };
   root.append(...PROFILE.projects.map((p) => el('li', {}, el('a', { href: p.url, target: '_blank', rel: 'noopener' }, el('b', { textContent: p.name }), el('span', { textContent: short[p.name] ?? '' })))));
 }

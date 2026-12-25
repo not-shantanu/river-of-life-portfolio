@@ -15,7 +15,7 @@ function gatewayStone(material) {
   else if (hsl.s < 0.13) next = masonryMaterial('#3f372d', { streaks: 0.3 });
   else {
     const color = material.color.clone().setHSL(hsl.h, hsl.s * 0.72, Math.min(hsl.l * 0.94, 0.6), THREE.SRGBColorSpace);
-    next = masonryMaterial(color, { course: 0.62, joint: 0.3, streaks: 0.8 });
+    next = masonryMaterial(color, { course: 0.46, joint: 0.15, streaks: 1 });
   }
   STONE.set(material, next);
   return next;

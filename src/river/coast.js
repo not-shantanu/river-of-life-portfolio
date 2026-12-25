@@ -1,3 +1,4 @@
+import { masonryMaterial } from './masonry.js';
 import * as THREE from 'three';
 import { LEN, riverX, heightAt } from './land.js';
 import { rng } from '../lib/jsnoise.js';
@@ -23,6 +24,8 @@ export function createCoast(tex) {
     rock.scale.set(size, size * (0.75 + random() * 0.35), size);
     rock.rotation.y = random() * Math.PI * 2;
     rock.position.set(Math.cos(a) * rad, -0.35, Math.sin(a) * rad * 0.7 - 5);
+    // Keep the water behind the words open.
+    if (rock.position.x < 0 && rock.position.z > 0) continue;
     rock.castShadow = true;
     rock.receiveShadow = true;
     group.add(rock);
@@ -30,13 +33,13 @@ export function createCoast(tex) {
 
   // Lighthouse on a spit
   const lightHouse = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.9, 4.2, 48), new THREE.MeshStandardMaterial({ color: '#cfc6b8', roughness: 0.85 }));
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.9, 4.2, 48), masonryMaterial('#b9ae9c', { course: 0.55, joint: 0.3 }));
   base.position.y = -0.9;
   base.castShadow = true;
   lightHouse.add(base);
   const tower = new THREE.Mesh(
     new THREE.CylinderGeometry(1.1, 1.5, 14, 64),
-    new THREE.MeshStandardMaterial({ color: '#f2efe8', roughness: 0.75 }),
+    masonryMaterial('#f2efe8', { roughness: 0.75, streaks: 0.7 }),
   );
   tower.position.y = 8;
   tower.castShadow = true;
@@ -75,10 +78,10 @@ export function createCoast(tex) {
   part(new THREE.BoxGeometry(0.85, 1.7, 0.2), '#3d5a5c', 0, 2.05, 1.48);
   for (const wy of [6, 10, 13.2]) part(new THREE.BoxGeometry(0.34, 0.75, 0.2), '#26302f', 0, wy, 1.42 - wy * 0.018);
   // It stands on its own hump of rock, joined to the spit.
-  for (const [mx, mz, ms, seed] of [[0, 0, 4.6, 7], [2.8, 1.6, 3.1, 12], [-2.6, 2.2, 2.7, 3], [1, -3, 3.4, 9]]) {
+  for (const [mx, mz, ms, seed] of [[0.4, 0.2, 4.4, 7], [3.4, 1.8, 3.2, 12], [-3.2, 2.4, 2.8, 3], [1.2, -3.4, 3.4, 9], [-1, 3.8, 2.1, 21]]) {
     const mound = new THREE.Mesh(rockGeometry(seed, 3), rockMaterial(tex, { color: '#8a837a', moss: 0.2 }));
     mound.scale.set(ms, ms * 0.55, ms);
-    mound.position.set(mx, -1.5, mz);
+    mound.position.set(mx, -0.55, mz);
     mound.castShadow = mound.receiveShadow = true;
     lightHouse.add(mound);
   }

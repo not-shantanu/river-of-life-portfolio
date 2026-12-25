@@ -147,7 +147,7 @@ export async function createHub(renderer, quality, onStep = () => {}) {
             // tops, and swallowed by dark interiors so archways stay deep.
             vec3 bn = inverseTransformDirection(normal, viewMatrix);
             float lit = clamp(0.78 - 0.5 * bn.y + 0.3 * bn.z, 0.25, 1.35) * smoothstep(0.015, 0.16, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)));
-            reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * 1.15 + diffuseColor.rgb * uSunBounce * vec3(0.118, 0.102, 0.082) * lit;`);
+            reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * 1.15 + diffuseColor.rgb * uSunBounce * vec3(0.096, 0.087, 0.077) * lit;`);
       }
       s.fragmentShader = s.fragmentShader
         .replace('void main() {', `${airGLSL}\nvoid main() {`)
@@ -163,6 +163,7 @@ export async function createHub(renderer, quality, onStep = () => {}) {
   const drift = new THREE.Vector2();
   const shadowAt = csm.lights.map(() => ({ z: 1e9, x: 0, sun: new THREE.Vector3(), age: 0 }));
   let lift = 1;
+  let approach = 0;
   let started = false;
   let active = null;
   let portrait = 0;
@@ -177,8 +178,9 @@ export async function createHub(renderer, quality, onStep = () => {}) {
     return lerp(list[i], list[i + 1], smoothstep(pos - i, 0.1, 0.9));
   };
 
-  // On a tall screen the boat keeps to the far side of the river at Pune, so the fort fits in the picture.
-  const SIDE = [0, 7, 0, 0, 0];
+  // On a tall screen the boat keeps to the far side of the river at Pune, so the fort fits in the picture;
+  // at Nanded it leans left for the house.
+  const SIDE = [-2.4, 9, 0, 0, 0];
 
   // Always looks down-river. Low enough that the banks rise beside you and the water fills the frame.
   function route(t, dt, pointer) {
@@ -187,14 +189,16 @@ export async function createHub(renderer, quality, onStep = () => {}) {
     const l = lift;
     const y = key(EYE, pos) + l * 17 + portrait * 0.9;
     drift.lerp(pointer, 1 - Math.exp(-dt * 2.4));
-    goal.set(riverX(z) + drift.x * 0.7 + key(SIDE, pos) * portrait, y + drift.y * 0.35, z + l * 26);
+    goal.set(riverX(z) + drift.x * 0.7 + key(SIDE, pos) * portrait, y + drift.y * 0.35, z + l * 26 - approach * 6);
     const lz = z - 34;
     goalLook.set(lerp(riverX(lz), riverX(z - 60), 0.35) + drift.x * 2.2, 3.3 + key(EYE, pos) * 0.12 - portrait * 3.4 + l * 3 + drift.y * 0.8, lz - l * 40);
     goal.y = Math.max(goal.y, heightAt(goal.x, goal.z) + 1.8);
   }
 
   let lens = 46;
+  let shadowLens = 0;
   function setLens() {
+    shadowLens = lens;
     camera.fov = lens + portrait * 29;
     camera.updateProjectionMatrix();
     csm.updateFrustums();
@@ -221,6 +225,20 @@ export async function createHub(renderer, quality, onStep = () => {}) {
     get lift() {
       return lift;
     },
+    /** 0..1: walks towards the door as the study opens. */
+    set approach(v) {
+      approach = v;
+    },
+    /** After a jump: arrive there at once instead of gliding across the map. */
+    snap() {
+      started = false;
+    },
+    /** Where the landmark's entrance sits on screen (0..1), for the portal to open from. */
+    doorway(ch, out) {
+      const s = landmarks.stations.find((x) => x.chapter === ch);
+      look.set(s.x, s.y + 4, s.z).project(camera);
+      return out.set(clamp(look.x * 0.5 + 0.5, 0.1, 0.9), clamp(look.y * 0.5 + 0.5, 0.25, 0.75));
+    },
     resize(w, h, dpr) {
       camera.aspect = w / h;
       portrait = clamp(1.3 - camera.aspect, 0, 0.8);
@@ -235,19 +253,23 @@ export async function createHub(renderer, quality, onStep = () => {}) {
       const i = Math.min(Math.floor(pos), WATERS.length - 2);
       const f = pos - i;
       exposure.fromArray(EXPOSURES[i]).lerp(look.fromArray(EXPOSURES[i + 1]), smoothstep(f, 0.2, 0.85));
+      // Between Nanded and Pune the trees close in and the eye opens up, as it would in their shade.
+      exposure.multiplyScalar(1 + 0.26 * Math.exp(-(((pos - 0.45) / 0.3) ** 2)));
       const u = water.material.uniforms;
       ['ext', 'scatter'].forEach((k) => {
         const to = k === 'ext' ? u.uExt.value : u.uScatter.value;
         to.set(...WATERS[i][k].map((v, c) => lerp(v, WATERS[i + 1][k][c], f)));
       });
-      sky.uniforms.uAir.value.set(lerp(0.0016, 0.001, smoothstep(pos, 3, 4)) + 0.0002 * Math.exp(-(pos ** 2) * 6), 90);
+      sky.uniforms.uAir.value.set(lerp(0.00135, 0.001, smoothstep(pos, 3, 4)) * (1 - lift * 0.45), 90);
 
       const speed = dt > 0 ? (progress - lastT) / dt : 0;
       lastT = progress;
       const want = key(LENS, pos);
-      if (Math.abs(want - lens) > 0.12) {
+      if (Math.abs(want - lens) > 1e-4) {
         lens = want;
-        setLens();
+        camera.fov = lens + portrait * 29;
+        camera.updateProjectionMatrix();
+        if (Math.abs(lens - shadowLens) > 0.5) setLens();
       }
       route(progress, dt, pointer);
       if (!started) {
@@ -271,13 +293,17 @@ export async function createHub(renderer, quality, onStep = () => {}) {
       csm.update();
       // At most one map per frame once running, so shadows never cause a hitch.
       let drawn = false;
-      csm.lights.forEach((l, k) => {
+      // Whichever map is most out of date for its size goes first.
+      const stale = (k) => Math.hypot(camera.position.x - shadowAt[k].x, camera.position.z - shadowAt[k].z) / [0.4, 2.5, 6][k];
+      const order = csm.lights.map((_, k) => k).sort((a, b) => stale(b) - stale(a));
+      order.forEach((k) => {
+        const l = csm.lights[k];
         const s = shadowAt[k];
         l.color.copy(shared.uSunColor.value);
         const moved = Math.hypot(camera.position.x - s.x, camera.position.z - s.z);
         s.age++;
         const wants = moved > [0.4, 2.5, 6][k] || s.sun.dot(sun) < 0.99998 || (k === 0 && s.age > 5);
-        const due = wants && (!drawn || moved > 30);
+        const due = wants && (!drawn || moved > 40);
         drawn ||= due;
         if (due) {
           s.x = camera.position.x;
@@ -301,7 +327,8 @@ export async function createHub(renderer, quality, onStep = () => {}) {
       birds.update(camera);
       water.userData.update(camera);
       const z = -progress * LEN;
-      active = landmarks.stations.find((s) => z < s.z + 48 + portrait * 100 && (z > s.z - 12 || s.chapter.id === 'ocean'))?.chapter ?? null;
+      active = landmarks.stations.find((s) => z < s.z + 64 + portrait * 95 && (z > s.z - 12 || s.chapter.id === 'ocean'))?.chapter ?? null;
+      water.material.uniforms.uWake.value = boat.trail;
       landmarks.group.children.forEach((g) => (g.visible = g.position.z < camera.position.z + 60));
       coast.visible = camera.position.z < -300;
       return active;

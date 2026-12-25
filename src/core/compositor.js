@@ -12,6 +12,8 @@ const vertexShader = /* glsl */ `
 const fragmentShader = /* glsl */ `
   uniform sampler2D tA;
   uniform sampler2D tB;
+  uniform float uMist;
+  uniform vec2 uCentre;
   uniform float uProgress;
   uniform float uTime;
   uniform sampler2D tBloom;
@@ -55,7 +57,9 @@ const fragmentShader = /* glsl */ `
     col = mix(vec3(l), col, 1.34);
     // Gentle contrast and a little warmth in the lights, cool in the shade.
     col = mix(col, col * col * (3.0 - 2.0 * col), 0.56);
-    col *= mix(vec3(0.97, 0.99, 1.04), vec3(1.03, 1.0, 0.965), smoothstep(0.1, 0.7, l));
+    col *= mix(vec3(0.97, 0.99, 1.04), vec3(1.02, 1.0, 0.985), smoothstep(0.1, 0.7, l));
+    // Sunlit cloud, plaster and foam reach a clean white instead of cream.
+    col += (1.0 - col) * smoothstep(0.5, 0.95, l) * 0.34;
     return clamp(col, 0.0, 1.0);
   }
   vec3 river(vec2 uv) {
@@ -84,14 +88,14 @@ const fragmentShader = /* glsl */ `
     } else if (uCalm > 0.5) {
       col = mix(river(uv), room(uv), uProgress);
     } else {
-      // Portal: a ring opens at the centre, the river swirls into it and the world shows through.
+      // Portal: a ring opens at the landmark's door, the river ripples away from it and the world shows through.
       float e = uProgress;
       float open = smoothstep(0.0, 1.0, e);
       float mid = sin(3.14159 * e);
-      vec2 p = c * asp;
+      vec2 p = (uv - uCentre) * asp;
       float r = length(p);
       float ang = atan(p.y, p.x);
-      float R = pow(e, 1.6) * 1.6;
+      float R = pow(e, 1.6) * 2.3;
       float wob = (snoise(vec3(cos(ang) * 1.5, sin(ang) * 1.5, uTime * 0.9)) * 0.5 + snoise(vec3(p * 5.0, uTime * 1.3)) * 0.25) * 0.05 * R;
       float d = r - R - wob;
 
@@ -100,8 +104,8 @@ const fragmentShader = /* glsl */ `
       float inside = clamp(-d / max(R, 1e-3), 0.0, 1.0);
       vec2 pb = p * mix(0.72, 1.0, open) * (1.0 + sin(d * 46.0 - uTime * 9.0) * 0.02 * (1.0 - inside) * mid);
 
-      vec3 a = river(pa / asp + 0.5);
-      vec3 b = room(pb / asp + 0.5);
+      vec3 a = river(pa / asp + uCentre);
+      vec3 b = room(pb / asp + uCentre);
       float m = 1.0 - smoothstep(-0.006, 0.006, d);
       col = mix(a, b, m);
       col *= 1.0 - (1.0 - m) * 0.3 * mid * smoothstep(0.05, 0.9, d);
@@ -111,6 +115,7 @@ const fragmentShader = /* glsl */ `
       col += vec3(1.0, 0.92, 0.78) * (exp(-abs(d) * 90.0) * 0.5 + exp(-abs(d) * 14.0) * 0.12) * rimOn;
     }
 
+    col = mix(col, vec3(0.86, 0.9, 0.92), uMist);
     col *= 1.0 - 0.16 * smoothstep(0.45, 1.1, length(c * vec2(1.05, 0.95)));
     // Dither in display space: invisible, but it keeps the sky gradient from banding.
     col += (hash(uv * uRes + fract(uTime) * 100.0) - 0.5) / 255.0 * sqrt(max(col, 0.02));
@@ -123,6 +128,8 @@ export function createCompositor() {
   const uniforms = {
     tA: { value: null },
     tB: { value: null },
+    uMist: { value: 0 },
+    uCentre: { value: new THREE.Vector2(0.5, 0.5) },
     uProgress: { value: 0 },
     uTime: { value: 0 },
     tBloom: { value: null },

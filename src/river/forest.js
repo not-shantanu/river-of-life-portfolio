@@ -55,7 +55,7 @@ function plantMaterial(shared, near, { leaf = false, ...params }) {
         float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }`,
       )
       // Hands over to the billboard with a stipple; the two patterns are exact complements.
-      .replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'if (ign(gl_FragCoord.xy) <= smoothstep(uNear - 4.5, uNear, vCamD)) discard;\nvec4 diffuseColor = vec4(diffuse, opacity);');
+      .replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'if (ign(gl_FragCoord.xy) <= smoothstep(uNear - 1.4, uNear, vCamD)) discard;\nvec4 diffuseColor = vec4(diffuse, opacity);');
     if (!leaf) return;
     s.fragmentShader = s.fragmentShader
       .replace(
@@ -128,7 +128,7 @@ export function createForest(renderer, shared, tex, quality, { avoid = [], sight
   const mood = {};
   const blocked = (x, z, pad = 0) => avoid.some(([ax, az, r]) => (x - ax) ** 2 + (z - az) ** 2 < (r + pad) ** 2);
   // Keep the line of sight from the river to each landmark clear on the approach.
-  const hides = (x, z) => sight.some((s) => z > s.z && z < s.z + 75 && (x - riverX(z)) * s.side > 0 && Math.abs(x - riverX(z)) < 34);
+  const hides = (x, z) => sight.some((s) => z > s.z && z < s.z + 165 && (x - riverX(z)) * s.side > 0 && Math.abs(x - riverX(z)) < 34);
 
   const tintFor = (t, kind) => {
     moodAt(t, mood);
@@ -166,7 +166,7 @@ export function createForest(renderer, shared, tex, quality, { avoid = [], sight
     if (random() > 0.04 + 0.7 * ss(g, -0.06, 0.12) * (1 - ss(g, 0.3, 0.5) * 0.5) + (slopeAt(x, z) > 0.35 ? 0.4 : 0)) return null;
     const scale = 0.45 + random() ** 2 * 1.35;
     if (hides(x, z) && scale > 0.8) return null;
-    return { x, z, y: h - 0.12, t: progressAt(z), kind: 'bush', variant: random() < 0.5 ? 0 : 1, scale, tall: 0.7 + random() * 0.5, yaw: random() * 6.283 };
+    return { x, z, y: h - 0.12, t: progressAt(z), kind: 'bush', variant: Math.floor(random() * 3), scale, tall: 0.7 + random() * 0.5, yaw: random() * 6.283 };
   });
 
   for (const it of trees) paintShade(it.x, it.z, (it.kind === 'ashoka' ? 2 : it.kind === 'palm' ? 2.6 : it.kind === 'banyan' ? 6.5 : 4.6) * it.scale, { dark: it.kind === 'palm' ? 0.25 : 0.5, litter: it.kind === 'palm' ? 0.2 : 0.85 });
@@ -180,7 +180,7 @@ export function createForest(renderer, shared, tex, quality, { avoid = [], sight
   const palmBark = plantMaterial(shared, near, { map: bark, color: '#a89e90' });
   const all = [...trees, ...bushes];
   const defs = [];
-  for (const kind of TREE_KINDS) for (const variant of [0, 1]) defs.push({ kind, variant, geo: buildTree(kind, 101 + TREE_KINDS.indexOf(kind) * 17 + variant * 5), map: leafTexture(kind) });
+  for (const kind of TREE_KINDS) for (const variant of kind === 'bush' || kind === 'leafy' ? [0, 1, 2] : [0, 1]) defs.push({ kind, variant, geo: buildTree(kind, 101 + TREE_KINDS.indexOf(kind) * 17 + variant * 5), map: leafTexture(kind) });
 
   const mean = { blossom: '#a9868f', gulmohar: '#8a4a2a' };
   const atlas = bakeImpostors(

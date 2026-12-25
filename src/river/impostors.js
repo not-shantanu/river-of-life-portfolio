@@ -145,7 +145,7 @@ export function createImpostors(shared, atlas, items, near) {
         float view = floor(mod((atan(to.x, to.y) - aLook.x) / 6.2831853 * ${VIEWS}.0 + 0.5, ${VIEWS}.0));
         vAt = vec2((view + position.x * 0.498 + 0.5) / ${VIEWS}.0, (aLook.y + 0.002 + position.y * 0.996) / uRows);
         vTint = aTint; vYaw = aLook.x; vUp = position.y;
-        vFade = smoothstep(aLook.w - 4.5, aLook.w, d);
+        vFade = smoothstep(aLook.w - 1.4, aLook.w, d);
         vec3 transformed = aPlace.xyz + vec3(right.x * position.x, 0.0, right.y * position.x) * aPlace.w;
         transformed.y += position.y * 2.0 * aPlace.w - 0.3 * aLook.z;
         if (vFade <= 0.0 || aPlace.z > cameraPosition.z + 6.0) transformed = vec3(0.0, -999.0, 0.0);`);
@@ -166,8 +166,9 @@ export function createImpostors(shared, atlas, items, near) {
         float cy = cos(vYaw), sy = sin(vYaw);
         vec3 nw = normalize(vec3(cy * nt.x + sy * nt.z, nt.y, -sy * nt.x + cy * nt.z));
         // Break the smooth ball of the crown into clumps, so sun and shade fall unevenly across it.
-        vec3 lump = sin(vec3(vAt.x * 330.0, vAt.y * 410.0, (vAt.x + vAt.y) * 290.0) + vYaw * 7.0);
-        nw = normalize(nw + lump * 0.3);
+        // The painted colour already knows where the gaps are: dark leaves sit deep, bright ones face out.
+        float deep = dot(tc.rgb, vec3(0.3, 0.6, 0.1));
+        nw = normalize(nw + vec3(dFdx(deep), dFdy(deep), 0.0) * 2.2);
         vec3 normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz);
         vec3 nonPerturbedNormal = normal;`)
       .replace('#include <aomap_fragment>', `
@@ -176,7 +177,8 @@ export function createImpostors(shared, atlas, items, near) {
         reflectedLight.directDiffuse += diffuseColor.rgb * uSunColor * (0.05 + back * 0.32) * smoothstep(0.1, 0.7, vUp);
         reflectedLight.directSpecular *= 0.1;
         reflectedLight.indirectSpecular *= 0.25;
-        reflectedLight.indirectDiffuse *= mix(0.45, 1.0, smoothstep(0.0, 0.75, vUp));`);
+        reflectedLight.indirectDiffuse *= mix(0.45, 1.0, smoothstep(0.0, 0.75, vUp));
+        reflectedLight.directDiffuse *= mix(0.55, 1.12, smoothstep(0.12, 0.42, deep)) * mix(0.6, 1.0, smoothstep(0.1, 0.55, vUp));`);
   };
   const mesh = new THREE.Mesh(g, m);
   mesh.frustumCulled = false;

@@ -41,18 +41,18 @@ export const PROFILE = {
       org: 'Seismic',
       place: 'Hyderabad',
       years: 'Sep 2026 — Present',
-      note: 'Continuing design through the Highspot × Seismic merger.',
+      note: 'Highspot is merging into Seismic, and I carry on designing through it.',
     },
     {
-      title: 'Product Designer 2',
+      title: 'Product Designer II',
       org: 'Highspot',
       place: 'Hyderabad',
       years: 'Jun 2025 — Present',
       highlights: [
-        'Led design for Content Management and Analytics engines.',
-        'Designed AI workflows that turn content into audio summaries and podcasts.',
-        'Product integrations across Salesforce, MS Teams, Outlook, and Gmail.',
-        'Core components and patterns for Highspot’s Global Design System.',
+        'I lead design for content management and analytics.',
+        'I designed AI workflows that turn documents into audio summaries and podcasts.',
+        'I designed integrations with Salesforce, Teams, Outlook and Gmail.',
+        'I design core components and patterns for the global design system.',
       ],
     },
     {
@@ -60,7 +60,7 @@ export const PROFILE = {
       org: 'Netnimbus Technologies',
       place: 'Nanded',
       years: 'Sep 2023 — Present',
-      note: 'Web/app, UI/UX, and AI data licensing partnerships.',
+      note: 'I founded it. We license data for AI and deliver web and app design.',
     },
     {
       title: 'UX Designer',
@@ -68,10 +68,10 @@ export const PROFILE = {
       place: 'Mumbai',
       years: 'Apr 2024 — Jul 2025',
       highlights: [
-        'Designed Tiny Command, node-based workflow automation: Tiny Forms, Tiny Workflows and Tiny Tables.',
-        'Pioneered AI-driven prototyping; workshops for product and engineering.',
-        'User tests for 15+ features with 500+ potential users.',
-        'Mentored 1 product designer and 2 visual designers.',
+        'I designed Tiny Command, where people build automations from connected blocks, with forms, workflows and tables.',
+        'I introduced prototyping with AI and ran workshops on it for product and engineering.',
+        'I tested more than 15 features with over 500 potential users.',
+        'I mentored one product designer and two visual designers.',
       ],
     },
     {

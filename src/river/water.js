@@ -21,6 +21,7 @@ export function createWater(shared, tex, pipe, quality) {
       uScatter: { value: new THREE.Vector3() },
       uViewProj: { value: new THREE.Matrix4() },
       uFwd: { value: new THREE.Vector3() },
+      uWake: { value: 0.2 },
       uBoat: { value: new THREE.Vector4() },
     },
     depthTest: false,
@@ -44,6 +45,7 @@ export function createWater(shared, tex, pipe, quality) {
       uniform mat4 uViewProj;
       uniform vec3 uFwd;
       uniform vec4 uBoat;
+      uniform float uWake;
       varying vec3 vP;
       ${heightGLSL}
       ${skyGLSL}
@@ -60,12 +62,16 @@ export function createWater(shared, tex, pipe, quality) {
       // One possible glint per cell. foot is the size of a pixel on the water, so points stay round and small.
       float glints(vec2 p, float size, vec2 foot, float chance) {
         vec2 cell = vec2(size, size * 2.5);
-        p.y -= uTime * 0.22;
+        // Glints gather on the backs of passing ripples and leave the hollows between them dark.
+        float crowd = smoothstep(0.38, 0.68, textureLod(uNoise, p * 0.09 / max(size, 0.08) * 0.35 + uTime * 0.01, 0.0).r);
+        p.y += uTime * 0.22;
         vec2 id = floor(p / cell);
         vec3 h = hash3(mod(id, 4096.0) + size * 3.7);
         vec2 d = (p - (id + 0.15 + h.xy * 0.7) * cell) / foot;
         float wink = sq(max(sin(uTime * (1.6 + h.z * 3.4) + h.x * 40.0), 0.0));
-        return exp(-dot(d, d) * mix(1.5, 0.35, sq(h.y * h.x))) * wink * step(h.z, chance * 0.85);
+        d.x *= 0.6;
+        float power = 0.05 + sq(sq(h.x));
+        return exp(-dot(d, d) * mix(2.2, 0.5, sq(h.y * h.x))) * wink * power * step(h.z, chance * crowd * 1.15);
       }
       vec2 slope(vec2 uv) { vec2 n = texture2D(tWater, uv).rg * 2.0 - 1.0; return vec2(n.x, -n.y); }
 
@@ -126,8 +132,8 @@ export function createWater(shared, tex, pipe, quality) {
         float wakeFoam = 0.0;
         if (br < 14.0) {
           float back = dot(b, -uBoat.zw), across = abs(dot(b, vec2(-uBoat.w, uBoat.z)));
-          float ring = sin(br * 7.0 - uTime * 5.0) * exp(-br * 0.75) * 0.13;
-          float vee = exp(-sq((across - back * 0.34) * 3.2)) * step(0.0, back) * exp(-back * 0.16) * 0.2 * (1.0 - smoothstep(10.0, 14.0, br));
+          float ring = sin(br * 7.0 - uTime * 5.0) * exp(-br * 0.75) * mix(0.09, 0.13, uWake);
+          float vee = exp(-sq((across - 0.18 - back * 0.3) * mix(3.6, 1.7, smoothstep(0.0, 9.0, back)))) * step(0.0, back) * exp(-back * mix(0.34, 0.13, uWake)) * 0.22 * uWake * (1.0 - smoothstep(10.0, 14.0, br));
           wakeFoam = vee * smoothstep(0.4, 1.6, back);
           s += b / max(br, 0.05) * (ring + vee * sin(back * 5.0 - uTime * 3.0));
         }
@@ -145,14 +151,14 @@ export function createWater(shared, tex, pipe, quality) {
         float path = offMap ? 60.0 : max(rd - dist, 0.0);
         vec3 T = exp(-uExt * min(path, 80.0) * mix(0.62, 1.15, smoothstep(0.2, 0.9, bed)));
         vec3 light = uSkyAmbient + uSunColor * max(uSunDir.y, 0.0) * 0.318;
-        vec3 under = textureLod(tLand, ruv, 0.0).rgb * T + uScatter * light * 3.0 * (1.0 - T);
+        vec3 under = min(textureLod(tLand, ruv, 0.0).rgb, light * 0.45) * T + uScatter * light * 3.0 * (1.0 - T);
         // Sun coming through the back of a wave.
         float thru = pow(max(dot(-V, uSunDir), 0.0), 4.0) * max(dot(s, normalize(uSunDir.xz)), 0.0);
         under += uScatter * uSunColor * thru * 2.5;
 
         /* Look across: trace the mirror ray through the depth buffer, else read the sky. */
         // Far ripples blur together, so the mirror steadies with distance instead of breaking into pixels.
-        vec2 ms = s * mix(1.0, 0.4, smoothstep(25.0, 150.0, dist));
+        vec2 ms = s * mix(1.0, 0.3, smoothstep(18.0, 120.0, dist));
         vec3 R = reflect(ray, normalize(vec3(-ms.x, 1.0, -ms.y)));
         R.y = abs(R.y) + 0.004;
         R = normalize(R);
@@ -181,6 +187,8 @@ export function createWater(shared, tex, pipe, quality) {
                 }
                 vec2 e = smoothstep(vec2(0.0), vec2(0.08, 0.04), h) * smoothstep(vec2(0.0), vec2(0.08, 0.12), 1.0 - h);
                 float sure = 1.0 - smoothstep(0.35, 1.0, gap / (1.0 + t * 0.55));
+                // The further the ray travelled, the more each ripple throws it sideways.
+                h.x += s.x * min(t, 40.0) * 0.0022;
                 vec2 v = vec2(0.0, 0.0016 + 0.0035 * far);
                 vec3 hit = textureLod(tLand, h, 0.0).rgb * 0.4 + textureLod(tLand, h + v, 0.0).rgb * 0.2 + textureLod(tLand, h - v, 0.0).rgb * 0.2 + textureLod(tLand, h + v * 2.0, 0.0).rgb * 0.1 + textureLod(tLand, h - v * 2.0, 0.0).rgb * 0.1;
                 mirror = mix(mirror, hit, e.x * e.y * mix(0.45, 1.0, sure));
@@ -207,7 +215,7 @@ export function createWater(shared, tex, pipe, quality) {
         vec2 foot = max(vec2(abs(dFdx(P.x)), abs(dFdy(P.z))), vec2(1e-4));
         float oct = log2(foot.x * 9.0), o0 = floor(oct), of = oct - o0;
         float tw = mix(glints(P.xz, exp2(o0), foot, wide), glints(P.xz, exp2(o0 + 1.0), foot, wide), of);
-        col += uSunColor * tw * FH * 95.0 * (1.0 - smoothstep(90.0, 260.0, dist));
+        col += uSunColor * tw * FH * 150.0 * (1.0 - smoothstep(90.0, 260.0, dist));
 
         /* Foam where water meets anything solid, streaks in the fast stretch, surf on the beach. */
         float touch = min(max(sceneD - dist, 0.0) * max(-ray.y, 0.12) * 1.4, max(bed, 0.0) + 0.02);
@@ -221,7 +229,7 @@ export function createWater(shared, tex, pipe, quality) {
         if (sea > 0.0 && !offMap) {
           float roll = fract(bed * 0.55 + uTime * 0.085 + textureLod(uNoise, P.xz * 0.012, 0.0).r * 0.7);
           float surf = smoothstep(0.72, 0.98, roll) * (1.0 - smoothstep(0.98, 1.0, roll)) * (1.0 - smoothstep(0.3, 2.6, bed));
-          foam += smoothstep(0.66, 0.8, crest) * smoothstep(0.35, 0.8, lace + fine * 0.3) * 0.5 * sea * smoothstep(1.0, 3.0, bed);
+          foam += smoothstep(0.66, 0.8, crest) * smoothstep(0.55, 1.0, lace * 0.6 + fine * 0.5) * 0.4 * sea * smoothstep(1.0, 3.0, bed);
           foam += (surf * smoothstep(0.1, 0.55, lace + fine * 0.35) + edge * 0.6) * sea * 0.8;
         }
         foam *= 1.0 - smoothstep(60.0, 260.0, dist) * 0.7;

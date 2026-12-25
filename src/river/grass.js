@@ -23,7 +23,7 @@ function ring(shared, { count, size, blades, scale, inner, seed }) {
     const lean = 0.25 + random() * 0.55;
     const i0 = pos.length / 3;
     // xy holds the root, z the height along the blade; `side` holds width direction, height and lean.
-    for (const [w, y] of [[-1, 0], [1, 0], [-0.75, 0.5], [0.75, 0.5], [0, 1]]) {
+    for (const [w, y] of [[-0.5, 0], [0.5, 0], [-0.85, 0.45], [0.85, 0.45], [0, 1]]) {
       pos.push(x, y, z);
       side.push(Math.cos(yaw) * w, Math.sin(yaw) * w, tall, lean);
     }
@@ -109,11 +109,11 @@ function ring(shared, { count, size, blades, scale, inner, seed }) {
         vec2 root = turn * position.xz;
         vec2 across = turn * aSide.xy;
         vec2 fwd = vec2(-across.y, across.x);
-        float tall = H * aSide.z;
+        float tall = H * mix(aSide.z, aSide.z * (0.55 + 0.6 * fract(aSide.w * 7.0)), reed);
         float gust = nz(w * 0.012 - uTime * vec2(0.021, 0.034)).r;
         vec2 wind = vec2(0.45, 0.89) * (gust * gust * 0.75 + 0.05 * sin(uTime * 3.1 + a * 5.0 + w.x)) ;
-        vec2 bend = (fwd * sign(aSide.x + 0.001) * aSide.w * 0.45 + wind) * y * y * tall;
-        vec3 transformed = vec3(w.x + root.x + bend.x, ground - 0.03 + tall * y * (1.0 - 0.18 * dot(bend, bend) / max(tall * tall, 0.01)), w.y + root.y + bend.y);
+        vec2 bend = (fwd * sign(aSide.x + 0.001) * aSide.w * mix(0.45, 0.62, reed) + wind) * y * y * tall;
+        vec3 transformed = vec3(w.x + root.x + bend.x, ground + dot(root, vec2(hx, hz)) * 0.5 - mix(0.04, 0.14, reed) + tall * y * (1.0 - 0.18 * dot(bend, bend) / max(tall * tall, 0.01)), w.y + root.y + bend.y);
         transformed.xz += across * wide * step(0.01, H);
         if (off || H < 0.01) transformed = vec3(0.0, -999.0, 0.0);
         vec3 tipC = mix(T.rgb * vec3(1.3, 1.22, 0.95), pal(2.0, w.y) * 1.25, smoothstep(0.45, 1.0, aTuft.w) * 0.6);
@@ -154,7 +154,15 @@ export function createGrass(shared, density) {
   const far = ring(shared, { count: 46000 * density, size: 170, blades: 5, scale: 2.6, inner: 40, seed: 43 });
   group.add(near, far);
   const full = [near, far].map((m) => m.geometry.instanceCount);
-  group.userData.thin = (k) => [near, far].forEach((m, i) => (m.geometry.instanceCount = Math.round(full[i] * k)));
-  group.userData.update = (x, z) => group.children.forEach((m) => m.userData.update(x, z));
+  let keep = 1;
+  group.userData.thin = (k) => (keep = k);
+  group.userData.update = (x, z) => {
+    // Hardly anything grows by the sea, so hardly anything is sent.
+    const coast = 1 - 0.65 * THREE.MathUtils.smoothstep(-z, 700, 900);
+    group.children.forEach((m, i) => {
+      m.geometry.instanceCount = Math.round(full[i] * keep * coast);
+      m.userData.update(x, z);
+    });
+  };
   return group;
 }

@@ -69,6 +69,13 @@ export function createTerrain(shared, tex) {
         // Gravel and drift gather in bands along the bank.
         float grit = nz(vW.xz * 0.37).b * 0.7 + nz(vW.xz * 1.3).r * 0.3;
         soil *= 0.72 + 0.5 * grit;
+        // Up close: crumbs of dry earth, scattered pebbles and a ragged tide line of darker silt.
+        float nearby = 1.0 - smoothstep(10.0, 38.0, dist);
+        float crumb = nz(vW.xz * 2.9 + 0.17).g * 0.6 + nz(vW.zx * 6.1).r * 0.4;
+        soil *= mix(1.0, 0.62 + 0.72 * crumb, nearby);
+        float pebble = smoothstep(0.71, 0.76, nz(vW.xz * 1.9 + 0.4).b) * smoothstep(0.35, 0.6, grit) * nearby;
+        soil = mix(soil, pal(4.0, vW.z) * (0.8 + 0.7 * crumb), pebble * 0.75);
+        soil *= 1.0 - 0.3 * smoothstep(0.1, 0.0, abs(vW.y - 0.42 - (grit - 0.5) * 0.35));
         soil = mix(soil, vec3(0.105, 0.066, 0.038), S.g * 0.75);
         vec3 col = mix(soil, T.rgb * 0.86, cover) * mix(0.4, 1.35, clamp(lum * 0.72, 0.0, 1.0));
 

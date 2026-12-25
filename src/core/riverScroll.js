@@ -17,16 +17,23 @@ export function createRiverScroll() {
     s.target = clamp(s.target + v);
   };
 
+  // Panels scroll themselves, but only while they have something to scroll; otherwise the river moves.
+  const scrollsItself = (e) => {
+    const box = e.target.closest?.('[data-scrolls]');
+    return !!box && box.scrollHeight > box.clientHeight + 1;
+  };
+
   window.addEventListener(
     'wheel',
     (e) => {
-      if (e.target.closest?.('[data-scrolls]')) return;
+      if (scrollsItself(e)) return;
       e.preventDefault();
       push(e.deltaY * 0.00008 * (e.deltaMode === 1 ? 30 : 1));
     },
     { passive: false },
   );
 
+  let held = 0;
   let touchY = null;
   let trail = [];
   window.addEventListener(
@@ -40,7 +47,7 @@ export function createRiverScroll() {
   window.addEventListener(
     'touchmove',
     (e) => {
-      if (touchY === null || e.target.closest?.('[data-scrolls]')) return;
+      if (touchY === null || scrollsItself(e)) return;
       const y = e.touches[0].clientY;
       push((touchY - y) * 0.00026);
       touchY = y;
@@ -66,24 +73,48 @@ export function createRiverScroll() {
     if (e.target.closest?.('button, a, input')) {
       if (e.key === ' ' || e.key === 'Enter') return;
     }
-    if (['ArrowDown', 'PageDown', ' '].includes(e.key)) push(0.012);
-    if (['ArrowUp', 'PageUp'].includes(e.key)) push(-0.012);
+    const way = ['ArrowDown', 'PageDown', ' '].includes(e.key) ? 1 : ['ArrowUp', 'PageUp'].includes(e.key) ? -1 : 0;
+    if (!way || scrollsItself(e)) return;
+    // The first press nudges; holding travels at one steady speed whatever the key repeat rate is.
+    if (!e.repeat) push(way * 0.012);
+    held = way;
   });
+  window.addEventListener('keyup', () => (held = 0));
+  window.addEventListener('blur', () => (held = 0));
 
-  s.goTo = (target, duration = 2.8) => {
+  s.goTo = (target, duration = 2.8, ease = 'sine.inOut') => {
     kill();
     s.tween = gsap.to(s, {
       p: clamp(target),
       duration,
-      ease: 'power2.inOut',
+      ease,
       onUpdate: () => (s.target = s.p),
       onComplete: () => (s.tween = null),
     });
   };
 
+  /** Stops where you are. */
+  s.stop = () => {
+    kill();
+    held = 0;
+    s.target = s.p;
+  };
+
+  /** Moves without travelling. */
+  s.jump = (v) => {
+    kill();
+    s.p = s.target = clamp(v);
+  };
+
   s.update = (dt) => {
     const prev = s.p;
-    if (!s.tween) s.p += (s.target - s.p) * (1 - Math.exp(-dt * 3));
+    if (held) push(held * dt * 0.05);
+    if (!s.tween) {
+      // However hard the wheel is spun, the boat stays a boat.
+      const most = 0.085 * dt;
+      s.p += Math.max(-most, Math.min(most, (s.target - s.p) * (1 - Math.exp(-dt * 3))));
+      s.target = Math.max(s.p - 0.12, Math.min(s.p + 0.12, s.target));
+    }
     s.vel = dt > 0 ? (s.p - prev) / dt : 0;
   };
 

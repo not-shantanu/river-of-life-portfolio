@@ -4,13 +4,13 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
 /** The study's own small chain: antialiased HDR render, then a restrained bloom. The compositor grades it. */
-export function createBloomPipe(renderer) {
+export function createBloomPipe(renderer, quality) {
   const size = new THREE.Vector2();
   renderer.getSize(size);
 
   const hdr = new THREE.WebGLRenderTarget(Math.max(1, size.x), Math.max(1, size.y), {
     type: THREE.HalfFloatType,
-    samples: 4,
+    samples: quality.small ? 2 : 4,
   });
 
   const composer = new EffectComposer(renderer, hdr);

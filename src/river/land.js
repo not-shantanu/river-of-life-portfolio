@@ -46,7 +46,11 @@ function rawHeight(x, z) {
   const dd = channelDistance(x, z);
 
   const bed = -1.25 - 0.7 * (1 - smooth(0, W * 0.8, dd)) + fbm2(x * 0.2, z * 0.2, 2) * 0.25;
-  const bank = smooth(W * 0.55, W * 1.25, dd);
+  // Undercut in places, silted up in others, so the water's edge is never a ruled line.
+  const wander = fbm2(x * 0.075 + 5.7, z * 0.075, 3) * 1.9;
+  const bank = smooth(W * 0.55, W * 1.25, dd + wander);
+  const lip = W * 1.18 + fbm2(x * 0.05, z * 0.05 + 9.1, 3) * 2.6;
+  const ledge = 0.34 * smooth(lip, lip + 0.7, dd) * smooth(-0.1, 0.25, fbm2(x * 0.03 + 2.2, z * 0.03, 2));
   const near = smooth(W, W + 9, dd);
   const far = smooth(W + 6, W + 95, dd);
 
@@ -57,7 +61,7 @@ function rawHeight(x, z) {
   const hills = swell + (traps(swell, 5.5, 0.16) - swell) * smooth(3, 8, swell);
   const roll = fbm2(x * 0.045 + 11, z * 0.045, 4) * 1.15 * near;
   const micro = fbm2(x * 0.33, z * 0.33, 2) * 0.12 * bank;
-  let land = Math.max(0.28 + micro, 0.45 + 0.75 * near + roll + hills + micro);
+  let land = Math.max(0.28 + micro, 0.45 + 0.75 * near + ledge + roll + hills + micro);
 
   // Soft spring headland — never a cave mouth over the channel.
   const cliff = smooth(58, 78, z) * smooth(W + 6, W + 30, dd);

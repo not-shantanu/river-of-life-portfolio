@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CHAPTERS } from '../river/story.js';
 import { PROFILE } from '../river/profile.js';
+import { riverX, LEN } from '../river/land.js';
 import { retry } from '../core/net.js';
 
 // One shared study, reached from every chapter. Metres; the desk stands against the back wall (z = -2.5),
@@ -174,23 +175,33 @@ function sketchTexture(renderer) {
     crease.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = crease;
     c.fillRect(w / 2 - 60, 0, 120, h);
-    c.strokeStyle = 'rgba(60,60,70,0.75)';
-    c.lineWidth = 2;
-    c.strokeRect(70, 80, 360, 220);
-    c.strokeRect(70, 330, 170, 260);
-    c.strokeRect(260, 330, 170, 120);
+    // The river itself, as a plan: its real course, with a stop for each place.
+    c.strokeStyle = '#2f6a63';
+    c.lineWidth = 9;
+    c.lineCap = 'round';
     c.beginPath();
-    c.arc(250, 190, 60, 0, Math.PI * 2);
+    for (let k = 0; k <= 200; k++) c.lineTo(70 + (k / 200) * 884, 330 + riverX((-k / 200) * LEN) * 4.2);
     c.stroke();
-    for (let i = 0; i < 9; i++) {
+    c.font = `400 36px ${SERIF}`;
+    CHAPTERS.forEach((ch, k) => {
+      const x = 70 + ch.t * 884;
+      const y = 330 + riverX(-ch.t * LEN) * 4.2;
+      const up = k % 2 ? 1 : -1;
+      c.strokeStyle = 'rgba(60,60,70,0.7)';
+      c.lineWidth = 2;
       c.beginPath();
-      c.moveTo(580, 110 + i * 52);
-      c.lineTo(580 + 220 + ((i * 37) % 120), 110 + i * 52);
+      c.moveTo(x, y);
+      c.lineTo(x, y + up * 92);
       c.stroke();
-    }
-    c.fillStyle = 'rgba(184,90,66,0.85)';
-    c.font = `600 34px ${SANS}`;
-    c.fillText('ideas →', 580, 620);
+      c.fillStyle = '#b5482f';
+      c.beginPath();
+      c.arc(x, y, 11, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#2b2f33';
+      c.textAlign = 'center';
+      c.fillText(ch.short ?? ch.title, Math.min(x, 930), y + up * 92 + (up > 0 ? 38 : -14));
+    });
+    c.textAlign = 'left';
   });
 }
 
@@ -343,7 +354,7 @@ function lathe(points, mat, segments = 48) {
 
 /* ---------- Factory ---------- */
 
-export function createStudy(renderer, labels) {
+export function createStudy(renderer, labels, quality) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#2a2420');
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -442,6 +453,42 @@ export function createStudy(renderer, labels) {
   ground(0.64, DESK_TOP + 0.0009, -2.26, 0.17, 0.17, 0.55);
   ground(0.44, DESK_TOP + 0.0009, -2.36, 0.14, 0.14, 0.55);
 
+  // Corners hold less light: soft gradients where the wall meets ceiling and floor, and under the shelf.
+  const fadeMap = canvasTexture(renderer, 8, 128, (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, 'rgba(38,24,14,1)');
+    g.addColorStop(0.35, 'rgba(38,24,14,0.42)');
+    g.addColorStop(1, 'rgba(38,24,14,0)');
+    c.clearRect(0, 0, w, h);
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+  });
+  // The same, with the ends faded too, for shadows that stop short of the corners.
+  const pool = canvasTexture(renderer, 128, 128, (c, w, h) => {
+    const img = c.createImageData(w, h);
+    for (let i = 0; i < w * h; i++) {
+      const u = Math.abs((i % w) / (w - 1) - 0.5) * 2;
+      const v = Math.floor(i / w) / (h - 1);
+      img.data.set([38, 24, 14, 255 * (1 - v) ** 2 * (1 - THREE.MathUtils.smoothstep(u, 0.55, 1))], i * 4);
+    }
+    c.putImageData(img, 0, 0);
+  });
+  const corner = (w, h, k, x, y, z, rx = 0, ry = 0, rz = 0, map = fadeMap) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, transparent: true, opacity: k, depthWrite: false }));
+    m.position.set(x, y, z);
+    m.rotation.set(rx, ry, rz, 'YXZ');
+    m.userData.noShadow = true;
+    scene.add(m);
+  };
+  const back = -2.497;
+  corner(6, 0.9, 0.4, 0, 2.55, back);
+  corner(6, 0.5, 0.36, 0, 0.35, back, 0, 0, Math.PI);
+  corner(3, 0.9, 0.42, -2.55, 1.5, back, 0, 0, Math.PI / 2);
+  corner(3, 0.9, 0.42, -2.997, 1.5, -2.05, 0, Math.PI / 2, -Math.PI / 2);
+  corner(6, 0.8, 0.46, 0, 0.004, -2.1, -Math.PI / 2);
+  corner(1.05, 0.36, 0.5, -1.72, 1.32, back + 0.001, 0, 0, 0, pool);
+  corner(1.9, 0.6, 0.45, 0.05, 0.44, back + 0.001, 0, 0, 0, pool);
+
   /* ---------- Desk and chair ---------- */
   const desk = new THREE.Group();
   scene.add(desk);
@@ -452,7 +499,7 @@ export function createStudy(renderer, labels) {
   at(box(0.4, 0.004, 0.003, blackMetal), 0.42, 0.45, -1.818, desk);
 
   const chair = new THREE.Group();
-  chair.position.set(1.12, 0, -1.28);
+  chair.position.set(1.75, 0, -1.5);
   chair.rotation.y = -0.65;
   scene.add(chair);
   at(rbox(0.46, 0.06, 0.46, fabric, 0.025), 0, 0.47, 0, chair);
@@ -485,7 +532,7 @@ export function createStudy(renderer, labels) {
   screen.position.set(0, 0.114, 0.0005);
   screen.userData.noShadow = true;
   lid.add(screen);
-  hotspot('laptop', 'What I ship myself', laptop, { pos: [-0.04, 1.12, -1.42], look: [-0.07, 0.88, -2.16] });
+  hotspot('laptop', 'My products', laptop, { pos: [-0.04, 1.12, -1.42], look: [-0.07, 0.88, -2.16] });
 
   // Open sketchbook with a pencil.
   const sketchbook = new THREE.Group();
@@ -591,7 +638,7 @@ export function createStudy(renderer, labels) {
     at(new THREE.Mesh(new THREE.SphereGeometry(0.009, 12, 8), pinRed), card.position.x, card.position.y + 0.085, 0.04, board);
     cards[ch.id] = { card, mat };
   });
-  hotspot('board', 'The four cities', board, { pos: [0.15, 1.42, -1.45], look: [0.15, 1.43, -2.48] });
+  hotspot('board', 'Four cities', board, { pos: [0.15, 1.42, -1.45], look: [0.15, 1.43, -2.48] });
 
   const shelf = new THREE.Group();
   shelf.position.set(-1.72, 1.52, -2.39);
@@ -622,20 +669,31 @@ export function createStudy(renderer, labels) {
   scene.add(plant);
   plant.add(lathe([[0, 0], [0.12, 0], [0.15, 0.32], [0.14, 0.32], [0.12, 0.3], [0, 0.3]], terracotta));
   const plantRnd = seeded(5);
-  for (let i = 0; i < 9; i++) {
-    const blade = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.55 + plantRnd() * 0.3, 4, 1), leaf);
-    blade.scale.z = 0.25;
-    const a = (i / 9) * Math.PI * 2;
-    blade.position.set(Math.cos(a) * 0.05, 0.55, Math.sin(a) * 0.05);
-    blade.rotation.set(Math.sin(a) * 0.25, a, -Math.cos(a) * 0.25);
+  // Long leaves that rise, arch over and taper, each folded along its middle.
+  for (let i = 0; i < 17; i++) {
+    const g = new THREE.PlaneGeometry(1, 1, 2, 14);
+    const p = g.attributes.position;
+    const len = 0.5 + plantRnd() * 0.42;
+    const arch = 0.18 + plantRnd() * 0.42 + (i > 11 ? 0.3 : 0);
+    const wide = 0.045 + plantRnd() * 0.02;
+    for (let k = 0; k < p.count; k++) {
+      const v = p.getY(k) + 0.5;
+      const u = p.getX(k) * 2;
+      const w = wide * Math.pow(Math.sin(Math.PI * Math.min(v * 0.86 + 0.12, 1)), 0.7);
+      p.setXYZ(k, u * w, len * (v - arch * v * v * 0.75), arch * len * v * v * 1.5 + Math.abs(u) * w * 0.45);
+    }
+    g.computeVertexNormals();
+    const blade = new THREE.Mesh(g, leaf);
+    blade.position.y = 0.29;
+    blade.rotation.y = i * 2.4 + plantRnd() * 0.5;
     plant.add(blade);
   }
 
   /* ---------- Light: sun through the window, soft room fill ---------- */
   scene.add(new THREE.HemisphereLight('#dbe8f5', '#a07a58', 0.42));
   // Sun off the floor lights the underside of everything near it.
-  const bounce = new THREE.PointLight('#ffcf9a', 1.5, 4.5, 1.6);
-  bounce.position.set(-0.9, 0.35, -1.0);
+  const bounce = new THREE.PointLight('#ffdcb4', 0.9, 5, 1.4);
+  bounce.position.set(-0.7, 1.25, -0.6);
   scene.add(bounce);
   const sun = new THREE.DirectionalLight('#ffe2b8', 5.2);
   sun.position.set(-7.5, 3.4, 0.4);
@@ -643,11 +701,18 @@ export function createStudy(renderer, labels) {
   scene.add(sun, sun.target);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -3.4, right: 3.4, top: 3.4, bottom: -3.4, near: 1, far: 16 });
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.setScalar(quality.small ? 1024 : 2048);
   sun.shadow.bias = -0.0003;
   sun.shadow.normalBias = 0.02;
   // Nothing in the room moves, so the shadow map is drawn once and reused.
   sun.shadow.autoUpdate = false;
+  // Each city gets its own wall and its own hour, matching the river outside.
+  const HOURS = {
+    childhood: { wall: '#efe5d4', sun: [-7.5, 3.0, 0.9] },
+    pune: { wall: '#dfe3d2', sun: [-7.2, 4.2, 0.2] },
+    mumbai: { wall: '#d5e0e2', sun: [-7.0, 4.6, -0.5] },
+    hyderabad: { wall: '#efdcc6', sun: [-7.5, 3.5, -0.2] },
+  };
   sun.shadow.needsUpdate = true;
   scene.traverse((o) => {
     if (!o.isMesh || o.userData.noShadow) return;
@@ -663,14 +728,14 @@ export function createStudy(renderer, labels) {
       world: 'study',
       className: 'label-hot',
       anchor: h.anchor,
-      html: `<button type="button" aria-label="Look closer: ${h.label}"><span class="dot"></span><span class="tag">${h.label}</span></button>`,
+      html: `<button type="button" aria-pressed="false" aria-label="Look closer: ${h.label}"><span class="dot"></span><span class="tag">${h.label}</span></button>`,
     });
     h.tag.el.firstChild.addEventListener('click', () => toggle(h));
   }
 
   /* ---------- Camera ---------- */
   // Wide screens see desk, board and window beside the sheet; tall ones face the desk above it.
-  const WIDE = { pos: new THREE.Vector3(0.78, 1.42, 0.98), look: new THREE.Vector3(-0.95, 1.04, -2.2), fov: 50 };
+  const WIDE = { pos: new THREE.Vector3(0.92, 1.44, 1.2), look: new THREE.Vector3(-1.12, 1.04, -2.2), fov: 51 };
   const TALL = { pos: new THREE.Vector3(0.1, 1.55, 0.75), look: new THREE.Vector3(0.04, 1.08, -2.2), fov: 66 };
   let OVERVIEW = WIDE;
   const START = { pos: new THREE.Vector3(1.3, 1.7, 2.5), look: new THREE.Vector3(-0.5, 1.15, -2.2), fov: 64 };
@@ -693,8 +758,17 @@ export function createStudy(renderer, labels) {
     return null;
   }
 
+  const said = document.querySelector('[data-said]');
+  const SAYS = {
+    laptop: `On the laptop: ${PROFILE.projects.map((p) => p.name).join(', ')}.`,
+    sketchbook: `In the sketchbook: the river as a plan, with ${CHAPTERS.map((c) => c.title).join(', ')}.`,
+    resume: `The résumé: ${PROFILE.experience.map((e) => `${e.title}, ${e.org}`).join('; ')}.`,
+    board: `On the board: ${CHAPTERS.filter((c) => c.city).map((c) => `${c.title}, ${c.when}`).join('; ')}.`,
+  };
   function toggle(h) {
     focused = h && h !== focused && h.focus ? h : null;
+    hotspots.forEach((x) => x.tag.el.firstChild.setAttribute('aria-pressed', String(x === focused)));
+    said.textContent = focused ? SAYS[focused.id] ?? '' : '';
     rate = 2.4;
   }
 
@@ -721,6 +795,12 @@ export function createStudy(renderer, labels) {
     playIntro(ch, calm = false) {
       still = calm;
       reset();
+      const hour = HOURS[ch?.id];
+      if (hour) {
+        plaster.color.set(hour.wall);
+        sun.position.set(...hour.sun);
+        sun.shadow.needsUpdate = true;
+      }
       Object.entries(cards).forEach(([id, { card, mat }]) => {
         const on = ch?.id === id;
         mat.emissiveIntensity = on ? 0.06 : 0;

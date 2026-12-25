@@ -13,10 +13,12 @@ import { createAudio } from './core/audio.js';
 import { detectQuality } from './core/quality.js';
 import { CHAPTERS } from './river/story.js';
 import { createHub } from './worlds/hub.js';
-import { drawRiver, stopFor, fillAbout, sheetFor, fillProducts } from './ui.js';
+import { drawRiver, stopFor, fillAbout, sheetFor, fillProducts, insideOf } from './ui.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
+$('[data-about]').inert = true;
+$('[data-sheet]').inert = true;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const body = document.body;
 
@@ -52,8 +54,25 @@ async function start(renderer) {
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  // A phone that takes the graphics memory back leaves a dead canvas. Say so and offer the way out.
+  let lost = false;
+  $('#gl').addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    lost = true;
+    const note = $('[data-loader]');
+    gsap.killTweensOf(note);
+    gsap.set(note, { autoAlpha: 1 });
+    $('[data-load-text]').textContent = 'The river paused to save memory.';
+    note.classList.add('ready');
+    const b = $('[data-begin=sound]');
+    b.textContent = 'Start it again';
+    b.onclick = () => location.reload();
+    $('[data-begin=quiet]').hidden = true;
+  });
+
   const quality = detectQuality(renderer.getContext());
   const maxDpr = Math.min(window.devicePixelRatio || 1, quality.dpr);
+  let want = maxDpr;
   let dpr = maxDpr;
   let width = 1;
   let height = 1;
@@ -86,14 +105,23 @@ async function start(renderer) {
 
   const hub = await createHub(renderer, quality, step);
 
+  let quiet = 0;
+  // The study is one still room, so it can afford sharper pixels than the river.
+  const roomDpr = () => Math.max(dpr, Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((quality.pixels * 1.3) / (width * height))));
+  function canvas(ratio) {
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(width, height, false);
+    compositor.uniforms.uRes.value.set(Math.round(width * ratio), Math.round(height * ratio));
+  }
   function resize() {
     width = window.innerWidth;
     height = window.innerHeight;
-    renderer.setPixelRatio(dpr);
-    renderer.setSize(width, height, false);
-    compositor.uniforms.uRes.value.set(Math.round(width * dpr), Math.round(height * dpr));
+    // Big screens get a pixel budget, not a multiple of their size.
+    dpr = Math.min(want, Math.sqrt(quality.pixels / (width * height)));
+    quiet = 0;
+    canvas(mode === 'world' ? roomDpr() : dpr);
     hub.resize(width, height, dpr);
-    bloomWorld?.setSize(width, height, dpr);
+    bloomWorld?.setSize(width, height, roomDpr());
     study?.resize(width, height);
     river.layout();
   }
@@ -106,15 +134,18 @@ async function start(renderer) {
   const loadStudy = () =>
     (studyReady ??= (async () => {
       const [{ createStudy }, { createBloomPipe }] = await Promise.all([import('./worlds/study.js'), import('./core/bloomPipe.js'), document.fonts.ready]);
-      const s = createStudy(renderer, labels);
-      const b = createBloomPipe(renderer);
-      b.setSize(width, height, dpr);
+      const s = createStudy(renderer, labels, quality);
+      const b = createBloomPipe(renderer, quality);
+      b.setSize(width, height, roomDpr());
       s.resize(width, height);
       s.update(0, 0, 0, still, false);
       renderer.setRenderTarget(hub.pipe.frame);
       const ready = renderer.compileAsync(s.scene, s.camera);
       renderer.setRenderTarget(null);
       await ready;
+      // Drawn once unseen, so textures and the shadow map are in place before the door opens.
+      await new Promise((done) => setTimeout(done, 60));
+      b.render(s.scene, s.camera);
       study = s;
       bloomWorld = b;
     })().catch((e) => {
@@ -129,7 +160,10 @@ async function start(renderer) {
   let opener = null;
   const aboutOpen = () => about.classList.contains('open');
   function setAbout(on) {
-    if (on) opener = document.activeElement;
+    if (on) {
+      opener = document.activeElement;
+      scroll.stop();
+    }
     about.classList.toggle('open', on);
     about.inert = !on;
     // While the panel is open nothing behind it can be reached or read.
@@ -159,6 +193,7 @@ async function start(renderer) {
   async function enterWorld(ch) {
     if (!entered || entering || mode !== 'river' || !ch?.enterable || aboutOpen()) return;
     entering = true;
+    scroll.stop();
     enterBtn.textContent = study ? 'Step inside' : 'Opening the door';
     try {
       await loadStudy();
@@ -169,6 +204,12 @@ async function start(renderer) {
     } finally {
       entering = false;
     }
+    // Things may have moved on while the room was loading.
+    if (aboutOpen() || mode !== 'river' || hub.activeChapter !== ch) {
+      enterBtn.textContent = 'Step inside';
+      return;
+    }
+    scroll.stop();
     enterBtn.textContent = 'Step inside';
     mode = 'world';
     scroll.locked = true;
@@ -176,10 +217,14 @@ async function start(renderer) {
     body.classList.add('in-world');
     sheetBody.replaceChildren(sheetFor(ch));
     sheet.scrollTop = 0;
+    canvas(roomDpr());
+    hub.doorway(ch, compositor.uniforms.uCentre.value);
     study.playIntro(ch, paused);
+    body.classList.add('naming');
+    setTimeout(() => body.classList.remove('naming'), 6500);
     gsap.killTweensOf(portal);
     gsap.to(portal, { v: 1, duration: paused ? 0.5 : 1.9, ease: 'power2.inOut' });
-    opening3 = gsap.delayedCall(paused ? 0.3 : 1.1, () => {
+    opening3 = gsap.delayedCall(paused ? 0.3 : 1.55, () => {
       sheet.classList.add('open');
       sheet.inert = false;
       $('[data-leave]').focus({ preventScroll: true });
@@ -199,6 +244,8 @@ async function start(renderer) {
       ease: 'power2.inOut',
       onComplete() {
         mode = 'river';
+        canvas(dpr);
+        quiet = 0;
         scroll.locked = !entered || aboutOpen();
         $('[data-ui]').inert = aboutOpen();
         body.classList.remove('in-world');
@@ -231,6 +278,8 @@ async function start(renderer) {
   function showChapter(ch) {
     if (ch === shown) return;
     shown = ch;
+    // A reload comes back to the same stretch of river.
+    if (entered) history.replaceState(null, '', ch ? `#${ch.id}` : location.pathname + location.search);
     clearTimeout(swap);
     card.classList.add('off');
     swap = setTimeout(
@@ -242,6 +291,9 @@ async function start(renderer) {
         $('[data-ch-years]').textContent = ch.when;
         $('[data-ch-line]').textContent = ch.line;
         enterBtn.hidden = !ch.enterable;
+        $('[data-ch-inside]').textContent = insideOf(ch);
+        $('[data-ch-contact]').hidden = ch.enterable;
+        card.classList.toggle('sea', !ch.enterable);
         products.hidden = ch.enterable;
         void card.offsetWidth;
         card.classList.remove('off');
@@ -249,11 +301,32 @@ async function start(renderer) {
       card.hidden ? 0 : 320,
     );
   }
+  /** Short hops are sailed. Long ones slip through a bank of mist instead of racing past everything. */
+  function travel(to) {
+    const far = to - scroll.p;
+    if (calm) return scroll.jump(to), hub.snap();
+    if (Math.abs(far) < 0.3) return scroll.goTo(to, Math.min(6, Math.max(2, Math.abs(far) * 19)));
+    const mist = compositor.uniforms.uMist;
+    const way = Math.sign(far);
+    gsap.killTweensOf(mist);
+    scroll.goTo(scroll.p + way * 0.03, 1.2, 'power1.in');
+    gsap.to(mist, {
+      value: 1,
+      duration: 1.1,
+      ease: 'sine.in',
+      onComplete() {
+        if (mode === 'river' && !aboutOpen()) {
+          scroll.jump(to - way * 0.05);
+          hub.snap();
+          scroll.goTo(to, 2.8, 'power2.out');
+        }
+        gsap.to(mist, { value: 0, duration: 1.5, ease: 'sine.out' });
+      },
+    });
+  }
   river.stops((ch) => {
     if (!entered || aboutOpen()) return;
-    const from = scroll.p;
-    history.replaceState(null, '', `#${ch.id}`);
-    leaveWorld(() => scroll.goTo(stopFor(ch), calm ? 0.01 : Math.min(6, 2.2 + Math.abs(ch.t - from) * 6)));
+    leaveWorld(() => travel(stopFor(ch)));
   });
 
   const soundBtn = $('[data-sound]');
@@ -272,42 +345,56 @@ async function start(renderer) {
 
   /* ---------- Resolution follows the frame rate ---------- */
 
-  const perf = { wait: 2.5, time: 0, frames: 0, fps: 0, last: 0, done: false, grass: 1 };
+  const perf = { wait: 2.5, time: 0, frames: 0, slow: 0, fast: 0, before: 0, pixels: true, grass: 1, regrown: false };
   function adapt(dt) {
-    if (perf.done || document.hidden || (perf.wait -= dt) > 0) return;
+    if (mode !== 'river' || quiet > 60) return;
+    // A gap this long is a tab switch or a one-off stall, not a slow device.
+    if (dt > 0.25) {
+      perf.time = perf.frames = perf.slow = 0;
+      perf.wait = 1;
+      return;
+    }
+    if ((perf.wait -= dt) > 0) return;
     perf.time += dt;
     perf.frames++;
-    if (perf.time < 1.6) return;
+    if (perf.time < 1.2) return;
     const fps = perf.frames / perf.time;
     perf.time = perf.frames = 0;
-    // The last cut bought nothing, so pixels were not the problem (a battery saver, say). Undo it.
-    if (perf.last < 0 && fps < perf.fps * 1.06) {
-      dpr = Math.min(maxDpr, dpr / 0.84);
-      perf.done = true;
-      resize();
-      return;
-    }
-    perf.fps = fps;
-    if (fps >= 45) {
-      perf.last = 0;
-      if (fps > 57 && dpr < maxDpr - 0.02 && perf.grass === 1) {
-        dpr = Math.min(maxDpr, dpr * 1.1);
-        perf.wait = 1.5;
+    if (perf.before) {
+      // The last cut in resolution bought nothing, so pixels were not the problem: undo it and thin the grass.
+      if (fps < perf.before * 1.06) {
+        want = Math.min(maxDpr, want / 0.84);
+        perf.pixels = false;
         resize();
       }
-      return;
+      perf.before = 0;
     }
-    if (dpr <= Math.min(1, maxDpr) + 0.02 && perf.grass > 0.4) {
-      // Thin the grass before the picture goes soft.
-      perf.grass -= 0.3;
-      perf.last = 0;
-      hub.thinGrass(perf.grass);
-    } else if (dpr > 0.7) {
-      dpr = Math.max(0.7, dpr * 0.84);
-      perf.last = -1;
-      resize();
-    } else perf.done = true;
-    perf.wait = 0.6;
+    perf.slow = fps < 45 ? perf.slow + 1 : 0;
+    perf.fast = fps > 57 ? perf.fast + 1 : 0;
+    if (perf.slow >= 2) {
+      perf.slow = 0;
+      perf.wait = 0.6;
+      const sharp = dpr > 1.02;
+      if (perf.pixels && (sharp || perf.grass <= 0.4) && dpr > 0.7) {
+        perf.before = fps;
+        want = Math.max(0.7, dpr * 0.84);
+        resize();
+      } else if (perf.grass > 0.4) {
+        perf.grass = Math.max(0.4, perf.grass - 0.3);
+        hub.thinGrass(perf.grass);
+      }
+    } else if (perf.fast >= 3) {
+      perf.fast = 0;
+      if (want < maxDpr - 0.02) {
+        want = Math.min(maxDpr, want * 1.1);
+        resize();
+      } else if (perf.grass < 1 && !perf.regrown) {
+        // Tried once: if the device stumbles again, the thin grass stays.
+        perf.regrown = true;
+        perf.grass = 1;
+        hub.thinGrass(1);
+      }
+    }
   }
 
   /* ---------- Frame ---------- */
@@ -320,6 +407,7 @@ async function start(renderer) {
     if (!inWorld) scroll.update(dt);
     // Once the room fills the screen the river behind it is not drawn at all.
     if (!inWorld || portal.v < 0.995) {
+      hub.approach = inWorld && !paused ? portal.v : 0;
       hub.update(t, dt, scroll.p, paused ? still : pointer);
       u.tA.value = hub.render();
       u.uExposureA.value = hub.exposure;
@@ -341,7 +429,7 @@ async function start(renderer) {
       opening.style.opacity = entered && !past ? 1 : 0;
       showChapter(entered && past ? hub.activeChapter : null);
       river.progress(scroll.p, hub.activeChapter);
-      audio.setWorld(Math.min(3, Math.floor(scroll.p * 4)));
+      audio.setPlace(scroll.p);
     }
     audio.setEnergy(Math.abs(scroll.vel), inWorld);
   }
@@ -353,23 +441,14 @@ async function start(renderer) {
     adapt((now - last) / 1000);
     last = now;
     if (!paused) clock += dt;
+    // Paused and not travelling: the picture is finished, so the graphics card can rest.
+    quiet = paused && mode === 'river' && entered && Math.abs(scroll.vel) < 1e-5 && !scroll.tween ? quiet + 1 : 0;
+    if (quiet > 150) {
+      scroll.update(dt);
+      return;
+    }
     draw(clock, dt);
   }
-
-  // A phone that takes the graphics memory back leaves a dead canvas. Say so and offer the way out.
-  let lost = false;
-  $('#gl').addEventListener('webglcontextlost', (e) => {
-    e.preventDefault();
-    lost = true;
-    const note = $('[data-loader]');
-    gsap.killTweensOf(note);
-    gsap.set(note, { autoAlpha: 1 });
-    loadText.textContent = 'The river paused to save memory.';
-    const b = $('[data-begin=sound]');
-    b.textContent = 'Start it again';
-    b.onclick = () => location.reload();
-    $('[data-begin=quiet]').hidden = true;
-  });
 
   /* ---------- Boot ---------- */
 
@@ -380,13 +459,13 @@ async function start(renderer) {
   draw(clock, 0);
   await step('The river is ready', 1);
   $('[data-loader]').classList.add('ready');
-  if (import.meta.env.DEV) window.__river = { gsap, scroll, hub, enterWorld, leaveWorld, draw, renderer, quality, loadStudy, get study() { return study; }, set entered(v) { entered = v; } };
+  if (import.meta.env.DEV) window.__river = { gsap, scroll, hub, enterWorld, leaveWorld, draw, renderer, quality, loadStudy, travel, get study() { return study; }, set entered(v) { entered = v; } };
 
   requestAnimationFrame((now) => {
     last = now;
     frame(now);
   });
-  hub.sky.sharpen().catch(() => {});
+  hub.sky.sharpen().then(() => (quiet = 0)).catch(() => {});
 
   $$('[data-begin]').forEach((b) =>
     b.addEventListener('click', () => {
@@ -401,7 +480,8 @@ async function start(renderer) {
         body.classList.remove('is-loading');
         entered = true;
         scroll.locked = aboutOpen();
-        if (target) scroll.goTo(stopFor(target), calm ? 0.01 : 4);
+        if (target) travel(stopFor(target));
+        if (!aboutOpen()) $('[data-opening] h1').focus({ preventScroll: true });
         setTimeout(() => loadStudy().catch(() => {}), 3500);
       });
     }),

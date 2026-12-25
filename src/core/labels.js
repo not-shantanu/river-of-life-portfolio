@@ -29,6 +29,8 @@ export function createLabels(root) {
         if (show) {
           v.copy(it.anchor).project(camera);
           show = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+          const room = width > height ? width * 0.65 : width;
+          it.el.classList.toggle('flip', (v.x * 0.5 + 0.5) * width > room - 170);
           it.el.style.transform = `translate3d(${(v.x * 0.5 + 0.5) * width}px, ${(-v.y * 0.5 + 0.5) * height}px, 0)`;
         }
         if (show !== it.shown) {

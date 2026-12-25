@@ -22,8 +22,8 @@ function extrude(shape, depth) {
 
 export function createShaniwarWada() {
   const root = new THREE.Group();
-  const basalt = masonryMaterial('#6a645e', { course: 0.62, joint: 0.42 });
-  const brick = masonryMaterial('#8a7262', { course: 0.36, joint: 0.26 });
+  const basalt = masonryMaterial('#6a645e', { course: 0.5, joint: 0.3 });
+  const brick = masonryMaterial('#8a7262', { course: 0.17, joint: 0.2 });
   const light = masonryMaterial('#a59c90', { streaks: 0.6 });
   const wood = new THREE.MeshStandardMaterial({ color: '#4a3226', roughness: 0.85 });
   const darkWood = new THREE.MeshStandardMaterial({ color: '#2c1e16', roughness: 0.9 });

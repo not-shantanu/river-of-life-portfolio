@@ -48,6 +48,9 @@ export function masonryMaterial(color, { roughness = 0.88, streaks = 1, course =
         float streak = masonFbm(vec3(vMason.x * 2.2, vMason.y * 0.09, vMason.z * 2.2));
         float vertical = 1.0 - abs(vMasonN.y);
         diffuseColor.rgb *= 0.8 + tone * 0.32 + grit * 0.1;
+        // Broad patches where the wall was repaired, or has seen more sun or more rain.
+        float patches = masonFbm(vMason * 0.11 + 3.7);
+        diffuseColor.rgb *= mix(vec3(0.84, 0.86, 0.9), vec3(1.1, 1.06, 1.0), smoothstep(0.32, 0.62, patches));
         diffuseColor.rgb *= 1.0 - smoothstep(0.5, 0.78, streak) * 0.38 * vertical * uStreaks;
         // Courses of cut stone with staggered joints; they fade out before they could shimmer.
         if (uCourse.x > 0.0) {
@@ -57,9 +60,11 @@ export function masonryMaterial(color, { roughness = 0.88, streaks = 1, course =
           float row = floor(q.y);
           q.x += 0.5 * mod(row, 2.0) + 0.17 * masonHash(vec3(row, 3.0, 1.0));
           vec2 f = abs(fract(q) - 0.5);
-          float line = max(smoothstep(0.472 - fw.x, 0.492, f.x), smoothstep(0.44 - fw.y, 0.485, f.y));
+          // Round towers turn from one axis to the other: upright joints fade out across the change.
+          float facing = smoothstep(0.04, 0.3, abs(abs(vMasonN.x) - abs(vMasonN.z)));
+          float line = max(smoothstep(0.472 - fw.x, 0.492, f.x) * facing, smoothstep(0.44 - fw.y, 0.485, f.y));
           float keep = vertical * (1.0 - smoothstep(0.18, 0.5, max(fw.x, fw.y)));
-          diffuseColor.rgb *= 1.0 + (masonHash(vec3(floor(q), 5.0)) - 0.5) * 0.24 * keep;
+          diffuseColor.rgb *= 1.0 + (masonHash(vec3(floor(q), 5.0)) - 0.5) * 0.26 * keep * facing;
           diffuseColor.rgb *= 1.0 - line * uCourse.y * keep;
         }
         // Ground damp and soot creep up the base.
