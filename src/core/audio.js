@@ -6,6 +6,7 @@ export function createAudio() {
   let band;
   let world = 0;
   let enabled = false;
+  let indoors = false;
   let chirpTimer;
 
   function noiseBuffer(brown) {
@@ -63,7 +64,7 @@ export function createAudio() {
   }
 
   function chirp() {
-    if (!enabled || world !== 1) return;
+    if (!enabled || indoors || world > 2) return;
     const notes = 2 + Math.floor(Math.random() * 3);
     let t = ctx.currentTime;
     for (let i = 0; i < notes; i++) {
@@ -82,6 +83,12 @@ export function createAudio() {
       t += 0.12 + Math.random() * 0.08;
     }
   }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx) return;
+    if (document.hidden) ctx.suspend();
+    else if (enabled) ctx.resume();
+  });
 
   return {
     get enabled() {
@@ -102,9 +109,11 @@ export function createAudio() {
       low.frequency.setTargetAtTime(i === 0 ? 380 : 950, ctx.currentTime, 1.2);
       band.frequency.setTargetAtTime(i === 0 ? 2200 : 1300, ctx.currentTime, 1.2);
     },
-    setEnergy(v) {
+    /** `v` is travel speed; inside the study the river is a murmur through the window. */
+    setEnergy(v, inside = false) {
       if (!ctx || !enabled) return;
-      master.gain.setTargetAtTime(0.32 + Math.min(v, 1) * 0.25, ctx.currentTime, 0.3);
+      indoors = inside;
+      master.gain.setTargetAtTime(inside ? 0.09 : 0.28 + Math.min(v * 12, 1) * 0.2, ctx.currentTime, 0.4);
     },
   };
 }

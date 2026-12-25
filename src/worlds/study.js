@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CHAPTERS } from '../river/story.js';
+import { PROFILE } from '../river/profile.js';
+import { retry } from '../core/net.js';
 
 // One shared study, reached from every chapter. Metres; the desk stands against the back wall (z = -2.5),
 // the window is in the left wall (x = -3) and the camera looks towards -z.
@@ -47,7 +49,7 @@ function plankTexture(renderer) {
         while (x < w) {
           const len = 380 + rnd() * 320;
           const l = 46 + rnd() * 10;
-          c.fillStyle = `hsl(${26 + rnd() * 6}, ${38 + rnd() * 10}%, ${l}%)`;
+          c.fillStyle = `hsl(${28 + rnd() * 6}, ${20 + rnd() * 9}%, ${l}%)`;
           c.fillRect(x, r * ph, len, ph);
           c.globalAlpha = 0.14;
           for (let g = 0; g < 26; g++) {
@@ -131,16 +133,17 @@ function screenTexture(renderer) {
     c.font = `400 22px ${MONO}`;
     c.fillStyle = 'rgba(244,241,234,0.7)';
     c.fillText('PRODUCT DESIGNER II · SEISMIC', 62, 182);
-    const tiles = ['#f0b68a', '#9ad0c2', '#ff8f6b', '#ffd27a', '#7ec8e3', '#b9a6ff'];
-    tiles.forEach((col, i) => {
-      const x = 60 + (i % 3) * 305;
-      const y = 236 + Math.floor(i / 3) * 190;
-      c.fillStyle = col;
-      c.globalAlpha = 0.9;
-      c.fillRect(x, y, 285, 170);
-      c.globalAlpha = 1;
-      c.fillStyle = 'rgba(20,20,30,0.55)';
-      c.fillRect(x, y + 128, 285, 42);
+    // The four products, by name.
+    PROFILE.projects.slice(0, 4).forEach((p, i) => {
+      const x = 60 + (i % 2) * 460;
+      const y = 236 + Math.floor(i / 2) * 190;
+      c.fillStyle = ['#2f6a63', '#9c4a2b', '#34527a', '#6d5a2a'][i];
+      c.fillRect(x, y, 440, 170);
+      c.fillStyle = '#fffaf0';
+      c.font = `400 50px ${SERIF}`;
+      c.fillText(p.name, x + 26, y + 74);
+      c.font = `400 23px ${SANS}`;
+      c.fillText(['Find files by what is inside', 'CSV data into Figma', 'Job emails and résumés', 'Data licensing for AI'][i], x + 27, y + 118);
     });
   });
 }
@@ -202,18 +205,15 @@ function resumeTexture(renderer) {
     c.font = `400 17px ${MONO}`;
     c.fillStyle = '#b85a42';
     c.fillText('PRODUCT DESIGNER II', 52, 172);
-    const rnd = seeded(8);
-    let y = 230;
-    for (let s = 0; s < 4; s++) {
+    let y = 232;
+    for (const e of PROFILE.experience) {
       c.fillStyle = '#22262a';
-      c.fillRect(50, y, 150, 12);
-      y += 32;
-      for (let l = 0; l < 4; l++) {
-        c.fillStyle = 'rgba(34,38,42,0.32)';
-        c.fillRect(50, y, 300 + rnd() * 200, 7);
-        y += 20;
-      }
-      y += 28;
+      c.font = `500 21px ${SANS}`;
+      c.fillText(e.title, 50, y);
+      c.font = `400 18px ${SANS}`;
+      c.fillStyle = 'rgba(34,38,42,0.78)';
+      c.fillText(`${e.org}, ${e.years.replace(' — ', ' to ')}`, 50, y + 25);
+      y += 66;
     }
   });
 }
@@ -273,11 +273,13 @@ function cardTexture(renderer, ch, color) {
     c.fillRect(0, 0, w, 150);
     c.fillStyle = '#22262a';
     c.font = `400 22px ${MONO}`;
-    c.fillText(`CHAPTER ${ch.numeral}`, 22, 196);
-    c.font = `400 42px ${SERIF}`;
-    c.fillText(ch.title.toUpperCase(), 22, 250);
-    c.fillStyle = 'rgba(34,38,42,0.35)';
-    for (let l = 0; l < 4; l++) c.fillRect(22, 290 + l * 22, 180 + ((l * 53) % 90), 7);
+    c.fillText(ch.when, 22, 196);
+    c.font = `400 44px ${SERIF}`;
+    c.fillText(ch.title, 22, 248);
+    c.font = `400 21px ${SANS}`;
+    c.fillStyle = 'rgba(34,38,42,0.8)';
+    const orgs = [...new Set([...PROFILE.experience, ...PROFILE.education].filter((e) => e.place === ch.city && e.org !== 'Netnimbus Technologies').map((e) => e.org ?? e.school.replace(/^.*\((.*)\)$/, '$1')))];
+    orgs.slice(0, 5).forEach((o, l) => c.fillText(o, 22, 288 + l * 25));
   });
 }
 
@@ -346,7 +348,7 @@ export function createStudy(renderer, labels) {
   scene.background = new THREE.Color('#2a2420');
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.32;
+  scene.environmentIntensity = 0.24;
   pmrem.dispose();
 
   const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 40);
@@ -388,10 +390,23 @@ export function createStudy(renderer, labels) {
   at(box(0.06, 1.4, 0.035, trim), -3.03, 1.65, -1.2, room);
   at(box(0.06, 0.035, 1.4, trim), -3.03, 1.65, -1.2, room);
   at(rbox(0.26, 0.04, 1.6, trim, 0.01), -2.9, 0.93, -1.2, room);
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 3.4), new THREE.MeshBasicMaterial({ map: skyTexture(renderer), color: new THREE.Color(2.4, 2.4, 2.4) }));
+  // The window looks out on the stretch of river you just stepped away from.
+  const viewMat = new THREE.MeshBasicMaterial({ map: skyTexture(renderer), color: new THREE.Color(1.25, 1.25, 1.25) });
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 3.2), viewMat);
   sky.rotation.y = Math.PI / 2;
-  sky.position.set(-4.2, 1.65, -1.2);
+  sky.position.set(-4.4, 1.7, -1.9);
   sky.userData.noShadow = true;
+  const views = new Map();
+  const viewLoader = new THREE.TextureLoader();
+  async function lookOut(id) {
+    if (!views.has(id)) {
+      const t = await retry(() => viewLoader.loadAsync(`./study/${id}.webp`));
+      t.colorSpace = THREE.SRGBColorSpace;
+      views.set(id, t);
+    }
+    viewMat.map = views.get(id);
+    viewMat.needsUpdate = true;
+  }
   scene.add(sky);
   // Skirting.
   at(box(6.0, 0.1, 0.02, trim), 0, 0.05, -2.49, room);
@@ -401,6 +416,31 @@ export function createStudy(renderer, labels) {
   rug.rotation.x = -Math.PI / 2;
   rug.position.set(0.2, 0.004, -1.15);
   room.add(rug);
+
+  // Soft contact shadows: painted, because nothing here moves.
+  const smudge = canvasTexture(renderer, 128, 128, (c, w, h) => {
+    const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    g.addColorStop(0, 'rgba(20,12,6,1)');
+    g.addColorStop(0.55, 'rgba(20,12,6,0.55)');
+    g.addColorStop(1, 'rgba(20,12,6,0)');
+    c.clearRect(0, 0, w, h);
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+  });
+  const ground = (x, y, z, w, d, k = 0.5) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: smudge, transparent: true, opacity: k, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(x, y, z);
+    m.userData.noShadow = true;
+    scene.add(m);
+  };
+  ground(0.05, 0.007, -2.1, 2.1, 1.3, 0.62);
+  ground(0.42, 0.008, -2.1, 0.75, 0.95, 0.6);
+  ground(0.95, 0.009, -1.2, 0.85, 0.85, 0.5);
+  ground(-0.08, DESK_TOP + 0.0008, -2.1, 0.46, 0.34, 0.5);
+  ground(-0.56, DESK_TOP + 0.0009, -2.05, 0.4, 0.3, 0.5);
+  ground(0.64, DESK_TOP + 0.0009, -2.26, 0.17, 0.17, 0.55);
+  ground(0.44, DESK_TOP + 0.0009, -2.36, 0.14, 0.14, 0.55);
 
   /* ---------- Desk and chair ---------- */
   const desk = new THREE.Group();
@@ -412,7 +452,7 @@ export function createStudy(renderer, labels) {
   at(box(0.4, 0.004, 0.003, blackMetal), 0.42, 0.45, -1.818, desk);
 
   const chair = new THREE.Group();
-  chair.position.set(0.95, 0, -1.2);
+  chair.position.set(1.12, 0, -1.28);
   chair.rotation.y = -0.65;
   scene.add(chair);
   at(rbox(0.46, 0.06, 0.46, fabric, 0.025), 0, 0.47, 0, chair);
@@ -445,7 +485,7 @@ export function createStudy(renderer, labels) {
   screen.position.set(0, 0.114, 0.0005);
   screen.userData.noShadow = true;
   lid.add(screen);
-  hotspot('laptop', 'LAPTOP', laptop, { pos: [-0.04, 1.12, -1.42], look: [-0.07, 0.88, -2.16] });
+  hotspot('laptop', 'What I ship myself', laptop, { pos: [-0.04, 1.12, -1.42], look: [-0.07, 0.88, -2.16] });
 
   // Open sketchbook with a pencil.
   const sketchbook = new THREE.Group();
@@ -462,7 +502,7 @@ export function createStudy(renderer, labels) {
   sketchbook.add(pencil);
   pencil.add(new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.16, 6), new THREE.MeshStandardMaterial({ color: '#e8b53c', roughness: 0.5 })));
   at(new THREE.Mesh(new THREE.ConeGeometry(0.0055, 0.02, 12), new THREE.MeshStandardMaterial({ color: '#e3c9a0', roughness: 0.8 })), 0, 0.09, 0, pencil);
-  hotspot('sketchbook', 'SKETCHBOOK', sketchbook, { pos: [0.4, 1.22, -1.62], look: [0.38, 0.77, -1.96] });
+  hotspot('sketchbook', 'Sketchbook', sketchbook, { pos: [0.4, 1.22, -1.62], look: [0.38, 0.77, -1.96] });
 
   // Résumé sheets.
   const resume = new THREE.Group();
@@ -475,7 +515,7 @@ export function createStudy(renderer, labels) {
     s.position.y = 0.0012 + i * 0.0012;
     resume.add(s);
   });
-  hotspot('resume', 'RÉSUMÉ', resume, { pos: [-0.38, 1.18, -1.6], look: [-0.4, 0.77, -1.87] });
+  hotspot('resume', 'Résumé', resume, { pos: [-0.38, 1.18, -1.6], look: [-0.4, 0.77, -1.87] });
 
   // Phone lying face up.
   const phone = new THREE.Group();
@@ -486,7 +526,7 @@ export function createStudy(renderer, labels) {
   phoneScreen.rotation.x = -Math.PI / 2;
   phoneScreen.position.y = 0.0082;
   phone.add(phoneScreen);
-  hotspot('phone', 'PHONE', phone, { pos: [0.12, 1.08, -1.58], look: [0.1, 0.77, -1.83] });
+  scene.add(phone);
 
   // Stack of books.
   const books = new THREE.Group();
@@ -504,7 +544,7 @@ export function createStudy(renderer, labels) {
     books.add(b);
     return y + h;
   }, 0);
-  hotspot('books', 'BOOKS', books, { pos: [-0.52, 1.12, -1.7], look: [-0.56, 0.8, -2.03] });
+  scene.add(books);
 
   // Mug of coffee and a pencil cup.
   const mug = new THREE.Group();
@@ -518,7 +558,7 @@ export function createStudy(renderer, labels) {
   handle.rotation.z = -Math.PI / 2;
   handle.position.set(0.04, 0.05, 0);
   mug.add(handle);
-  hotspot('mug', 'MUG', mug, { pos: [0.6, 1.02, -1.98], look: [0.64, 0.8, -2.26] });
+  scene.add(mug);
 
   const cup = new THREE.Group();
   cup.position.set(0.44, DESK_TOP, -2.36);
@@ -551,10 +591,10 @@ export function createStudy(renderer, labels) {
     at(new THREE.Mesh(new THREE.SphereGeometry(0.009, 12, 8), pinRed), card.position.x, card.position.y + 0.085, 0.04, board);
     cards[ch.id] = { card, mat };
   });
-  hotspot('board', 'CORKBOARD', board, { pos: [0.15, 1.42, -1.45], look: [0.15, 1.43, -2.48] });
+  hotspot('board', 'The four cities', board, { pos: [0.15, 1.42, -1.45], look: [0.15, 1.43, -2.48] });
 
   const shelf = new THREE.Group();
-  shelf.position.set(-1.35, 1.62, -2.39);
+  shelf.position.set(-1.72, 1.52, -2.39);
   scene.add(shelf);
   at(rbox(0.9, 0.03, 0.22, walnut, 0.006), 0, 0, 0, shelf);
   const shelfRnd = seeded(21);
@@ -571,14 +611,14 @@ export function createStudy(renderer, labels) {
   trophy.add(lathe([[0, 0], [0.04, 0], [0.04, 0.02], [0.012, 0.03], [0.01, 0.09], [0.045, 0.12], [0.05, 0.17], [0, 0.15]], brass, 32));
 
   const print = new THREE.Group();
-  print.position.set(2.99, 1.6, -0.9);
-  print.rotation.y = -Math.PI / 2;
+  print.position.set(-0.8, 1.6, -2.47);
   scene.add(print);
   at(rbox(0.56, 0.74, 0.03, blackMetal, 0.004), 0, 0, 0, print);
   at(new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.68), new THREE.MeshStandardMaterial({ map: artTexture(renderer), roughness: 0.8 })), 0, 0, 0.016, print);
 
   const plant = new THREE.Group();
-  plant.position.set(1.3, 0, -2.2);
+  plant.position.set(-2.35, 0, -1.95);
+  plant.scale.setScalar(1.35);
   scene.add(plant);
   plant.add(lathe([[0, 0], [0.12, 0], [0.15, 0.32], [0.14, 0.32], [0.12, 0.3], [0, 0.3]], terracotta));
   const plantRnd = seeded(5);
@@ -592,8 +632,12 @@ export function createStudy(renderer, labels) {
   }
 
   /* ---------- Light: sun through the window, soft room fill ---------- */
-  scene.add(new THREE.HemisphereLight('#fff1dc', '#8a6f55', 0.45));
-  const sun = new THREE.DirectionalLight('#ffd6a0', 5.5);
+  scene.add(new THREE.HemisphereLight('#dbe8f5', '#a07a58', 0.42));
+  // Sun off the floor lights the underside of everything near it.
+  const bounce = new THREE.PointLight('#ffcf9a', 1.5, 4.5, 1.6);
+  bounce.position.set(-0.9, 0.35, -1.0);
+  scene.add(bounce);
+  const sun = new THREE.DirectionalLight('#ffe2b8', 5.2);
   sun.position.set(-7.5, 3.4, 0.4);
   sun.target.position.set(0, 0.8, -1.8);
   scene.add(sun, sun.target);
@@ -619,13 +663,17 @@ export function createStudy(renderer, labels) {
       world: 'study',
       className: 'label-hot',
       anchor: h.anchor,
-      html: `<span class="dot"></span><span class="tag mono">${h.label}</span>`,
+      html: `<button type="button" aria-label="Look closer: ${h.label}"><span class="dot"></span><span class="tag">${h.label}</span></button>`,
     });
+    h.tag.el.firstChild.addEventListener('click', () => toggle(h));
   }
 
   /* ---------- Camera ---------- */
-  const OVERVIEW = /* framed for the corner of the desk */ { pos: new THREE.Vector3(-0.05, 1.52, 0.35), look: new THREE.Vector3(-0.42, 1.02, -2.2), fov: 42 };
-  const START = { pos: new THREE.Vector3(0.7, 1.75, 2.6), look: new THREE.Vector3(0, 1.15, -2.2), fov: 72 };
+  // Wide screens see desk, board and window beside the sheet; tall ones face the desk above it.
+  const WIDE = { pos: new THREE.Vector3(0.78, 1.42, 0.98), look: new THREE.Vector3(-0.95, 1.04, -2.2), fov: 50 };
+  const TALL = { pos: new THREE.Vector3(0.1, 1.55, 0.75), look: new THREE.Vector3(0.04, 1.08, -2.2), fov: 66 };
+  let OVERVIEW = WIDE;
+  const START = { pos: new THREE.Vector3(1.3, 1.7, 2.5), look: new THREE.Vector3(-0.5, 1.15, -2.2), fov: 64 };
   const goalPos = new THREE.Vector3();
   const goalLook = new THREE.Vector3();
   const look = new THREE.Vector3();
@@ -645,10 +693,17 @@ export function createStudy(renderer, labels) {
     return null;
   }
 
+  function toggle(h) {
+    focused = h && h !== focused && h.focus ? h : null;
+    rate = 2.4;
+  }
+
+  let still = false;
   function reset() {
-    camera.position.copy(START.pos);
-    look.copy(START.look);
-    camera.fov = START.fov;
+    const from = still ? OVERVIEW : START;
+    camera.position.copy(from.pos);
+    look.copy(from.look);
+    camera.fov = from.fov;
     camera.updateProjectionMatrix();
     camera.lookAt(look);
     focused = null;
@@ -661,30 +716,31 @@ export function createStudy(renderer, labels) {
     tone: 0,
     scene,
     camera,
-    playIntro(ch) {
+    /** Loads the view through the window; resolves when it can be shown. */
+    prepare: (ch) => lookOut(ch.id).catch(() => {}),
+    playIntro(ch, calm = false) {
+      still = calm;
       reset();
       Object.entries(cards).forEach(([id, { card, mat }]) => {
         const on = ch?.id === id;
-        mat.emissiveIntensity = on ? 0.35 : 0;
+        mat.emissiveIntensity = on ? 0.06 : 0;
         card.scale.setScalar(on ? 1.15 : 1);
       });
     },
     resize(w, h) {
       camera.aspect = w / h;
       // Make room for the chapter sheet: beside the desk on wide screens, below it on tall ones.
-      if (w / h > 1) camera.setViewOffset(w, h, w * 0.17, 0, w, h);
-      else camera.setViewOffset(w, h, 0, h * 0.24, w, h);
+      OVERVIEW = w / h > 1 ? WIDE : TALL;
+      goalFov = OVERVIEW.fov;
+      if (w / h > 1) camera.setViewOffset(w, h, w * (w / h > 1.95 ? 0.23 : 0.18), 0, w, h);
+      else camera.setViewOffset(w, h, 0, h * 0.27, w, h);
       camera.updateProjectionMatrix();
     },
-    /** Click on the canvas: focuses an object, or steps back to the desk. */
-    click() {
-      if (hovered && hovered !== focused && hovered.focus) {
-        focused = hovered;
-        rate = 2.4;
-      } else if (focused) {
-        focused = null;
-        rate = 2.4;
-      }
+    /** A click or tap at `point` (-1..1): focuses what is under it, or steps back to the desk. */
+    click(point) {
+      raycaster.setFromCamera(point, camera);
+      const hit = raycaster.intersectObjects(roots, true)[0];
+      toggle(hit ? hotspotFor(hit.object) : null);
     },
     /** Steps back out of a focused object; returns false when already at the desk overview. */
     back() {
@@ -700,7 +756,7 @@ export function createStudy(renderer, labels) {
       } else {
         goalPos.copy(OVERVIEW.pos);
         goalLook.copy(OVERVIEW.look);
-        if (interactive) goalPos.add(sway.set(pointer.x * 0.12, pointer.y * 0.06, 0));
+        if (interactive && !still) goalPos.add(sway.set(pointer.x * 0.12, pointer.y * 0.06, 0));
       }
       goalFov = OVERVIEW.fov;
       const k = 1 - Math.exp(-dt * rate);
@@ -722,7 +778,8 @@ export function createStudy(renderer, labels) {
       document.body.style.cursor = hovered ? 'pointer' : '';
       document.body.classList.toggle('study-focus', !!focused);
       for (const h of hotspots) {
-        const target = h === hovered ? 1.04 : 1;
+        const target = h === hovered ? 1.03 : 1;
+        h.tag.el.firstChild.tabIndex = h.tag.visible ? 0 : -1;
         h.scale += (target - h.scale) * (1 - Math.exp(-dt * 12));
         h.object.scale.setScalar(h.scale);
         h.tag.visible = interactive && (!focused || h === focused);

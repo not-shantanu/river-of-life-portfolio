@@ -22,8 +22,8 @@ function extrude(shape, depth) {
 
 export function createShaniwarWada() {
   const root = new THREE.Group();
-  const basalt = masonryMaterial('#6a645e');
-  const brick = masonryMaterial('#8a7262');
+  const basalt = masonryMaterial('#6a645e', { course: 0.62, joint: 0.42 });
+  const brick = masonryMaterial('#8a7262', { course: 0.36, joint: 0.26 });
   const light = masonryMaterial('#a59c90', { streaks: 0.6 });
   const wood = new THREE.MeshStandardMaterial({ color: '#4a3226', roughness: 0.85 });
   const darkWood = new THREE.MeshStandardMaterial({ color: '#2c1e16', roughness: 0.9 });
@@ -42,7 +42,7 @@ export function createShaniwarWada() {
   const box = (w, h, d, material, x, y, z, parent) => add(new THREE.BoxGeometry(w, h, d), material, x, y + h / 2, z, parent);
 
   // Kangura: the pointed Maratha merlon, with an arrow slit.
-  const kangura = new THREE.Shape([new THREE.Vector2(-0.55, 0), new THREE.Vector2(0.55, 0), ...archPoints(0.55, 0.9, 0.55, 0, 4).reverse()]);
+  const kangura = new THREE.Shape([new THREE.Vector2(-0.55, 0), new THREE.Vector2(0.55, 0), ...archPoints(0.55, 0.85, 0.98, 0, 5).reverse()]);
   kangura.holes.push(new THREE.Path([new THREE.Vector2(-0.07, 0.3), new THREE.Vector2(-0.07, 0.85), new THREE.Vector2(0.07, 0.85), new THREE.Vector2(0.07, 0.3)]));
   const kanguraGeo = extrude(kangura, 0.6).translate(0, 0, -0.3);
   const battlements = (length, parent, y, z) => {

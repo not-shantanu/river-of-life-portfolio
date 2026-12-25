@@ -32,7 +32,7 @@ export function createBirds(shared, count = 26) {
           float beat = sin(uTime * (7.5 + aSeed.y * 2.0) + aSeed.z * 40.0) * mix(0.75, 0.08, glide) + 0.16;
           vec3 p = position; float w = abs(p.x);
           p.y += beat * w * (0.55 + 0.45 * w) ;
-          p *= 0.62;
+          p *= 0.46;
           vec3 f = vec3(dir.x, 0.0, dir.y), r = vec3(-f.z, 0.0, f.x);
           vec3 wp = at + r * p.x + vec3(0.0, p.y, 0.0) - f * p.z;
           vD = distance(wp, uCam);

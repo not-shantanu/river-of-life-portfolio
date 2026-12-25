@@ -68,7 +68,7 @@ export const PROFILE = {
       place: 'Mumbai',
       years: 'Apr 2024 — Jul 2025',
       highlights: [
-        'Designed Tiny Command — node-based workflow automation with Tiny Forms, Tiny Workflows, Tiny Tables (14 months).',
+        'Designed Tiny Command, node-based workflow automation: Tiny Forms, Tiny Workflows and Tiny Tables.',
         'Pioneered AI-driven prototyping; workshops for product and engineering.',
         'User tests for 15+ features with 500+ potential users.',
         'Mentored 1 product designer and 2 visual designers.',
@@ -79,7 +79,7 @@ export const PROFILE = {
       org: 'Studio Vitamin D',
       place: 'Pune',
       years: 'Aug 2023 — Apr 2024',
-      note: 'B2B/B2C — e-learning site, CRM UX overhaul, design systems, A/B tests, interviews, personas.',
+      note: 'An e-learning site, a CRM overhaul and design systems, backed by interviews, personas and A/B tests.',
     },
     {
       title: 'Visual Designer',
@@ -111,23 +111,23 @@ export const PROFILE = {
       name: 'SearchQuik',
       url: 'https://searchquik.com',
       note:
-        'Windows app — find files by what’s inside them. Alt+Space launcher for PDFs, Word, scans (OCR), apps, clipboard history, calculator. Private by default; index stays on-device. Microsoft Store.',
+        'A Windows app that finds files by what’s inside them, scans included. The index stays on your device.',
     },
     {
       name: 'Gridport',
       url: 'https://www.figma.com/community/plugin/1489508426508558453/gridport',
-      note: 'Figma Community plugin — import CSV into Figma for designers, PMs, and analysts working with dense data.',
+      note: 'A Figma plugin that turns CSV files into tables, for anyone designing with dense data.',
       kind: 'plugin',
     },
     {
       name: 'Reapply.today',
       url: 'https://reapply.today',
-      note: 'AI tool for personalized job emails and ATS-friendly resumes. End-to-end build by a designer; Google-approved.',
+      note: 'An AI tool that writes personal job emails and résumés that applicant tracking systems can read.',
     },
     {
       name: 'Netnimbus',
       url: 'https://netnimbus.in',
-      note: 'Founder & CEO — AI data licensing partnerships; web/app and design delivery.',
+      note: 'I founded Netnimbus in 2023. It licenses data for AI and delivers web and app design.',
     },
   ],
   plugins: [

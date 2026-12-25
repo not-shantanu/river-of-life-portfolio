@@ -17,6 +17,7 @@ const fragmentShader = /* glsl */ `
   uniform sampler2D tBloom;
   uniform sampler2D tRays;
   uniform vec3 uExposureA;
+  uniform float uCalm;
   uniform vec2 uRes;
   varying vec2 vUv;
   ${noise}
@@ -53,7 +54,7 @@ const fragmentShader = /* glsl */ `
     float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col = mix(vec3(l), col, 1.34);
     // Gentle contrast and a little warmth in the lights, cool in the shade.
-    col = mix(col, col * col * (3.0 - 2.0 * col), 0.62);
+    col = mix(col, col * col * (3.0 - 2.0 * col), 0.56);
     col *= mix(vec3(0.97, 0.99, 1.04), vec3(1.03, 1.0, 0.965), smoothstep(0.1, 0.7, l));
     return clamp(col, 0.0, 1.0);
   }
@@ -64,6 +65,14 @@ const fragmentShader = /* glsl */ `
     return grade(c);
   }
 
+  // The study goes through the same film look as the river, so stepping inside never shifts colour.
+  vec3 room(vec2 uv) {
+    vec3 c = agx(texture2D(tB, uv).rgb * vec3(1.42, 1.38, 1.34));
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c = mix(vec3(l), c, 1.16);
+    return clamp(mix(c, c * c * (3.0 - 2.0 * c), 0.46), 0.0, 1.0);
+  }
+
   void main() {
     vec2 uv = vUv;
     vec2 asp = vec2(uRes.x / uRes.y, 1.0);
@@ -72,6 +81,8 @@ const fragmentShader = /* glsl */ `
 
     if (uProgress <= 0.0) {
       col = river(uv);
+    } else if (uCalm > 0.5) {
+      col = mix(river(uv), room(uv), uProgress);
     } else {
       // Portal: a ring opens at the centre, the river swirls into it and the world shows through.
       float e = uProgress;
@@ -85,13 +96,13 @@ const fragmentShader = /* glsl */ `
       float d = r - R - wob;
 
       float pull = exp(-max(d, 0.0) * 3.5) * mid;
-      vec2 pa = rot(p, pull * 1.4) * (1.0 + pull * 0.35);
+      vec2 pa = p * (1.0 + pull * 0.28 + sin(d * 46.0 - uTime * 9.0) * 0.035 * exp(-max(d, 0.0) * 7.0) * mid);
       float inside = clamp(-d / max(R, 1e-3), 0.0, 1.0);
-      vec2 pb = rot(p, -(1.0 - e) * 1.2 * (1.0 - inside)) * mix(0.55, 1.0, open);
+      vec2 pb = p * mix(0.72, 1.0, open) * (1.0 + sin(d * 46.0 - uTime * 9.0) * 0.02 * (1.0 - inside) * mid);
 
       vec3 a = river(pa / asp + 0.5);
-      vec3 b = aces(texture2D(tB, pb / asp + 0.5).rgb * 1.05);
-      float m = smoothstep(0.006, -0.006, d);
+      vec3 b = room(pb / asp + 0.5);
+      float m = 1.0 - smoothstep(-0.006, 0.006, d);
       col = mix(a, b, m);
       col *= 1.0 - (1.0 - m) * 0.3 * mid * smoothstep(0.05, 0.9, d);
 
@@ -116,6 +127,7 @@ export function createCompositor() {
     uTime: { value: 0 },
     tBloom: { value: null },
     tRays: { value: null },
+    uCalm: { value: 0 },
     uExposureA: { value: new THREE.Vector3(1, 1, 1) },
     uRes: { value: new THREE.Vector2(1, 1) },
   };

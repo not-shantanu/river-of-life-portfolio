@@ -74,7 +74,7 @@ export function createPipeline(renderer, camera, quality, sky) {
         o.x *= uTan.y / uTan.x;
         vec3 v = at(vUv + o) - p;
         float vv = dot(v, v);
-        occ += max(dot(v, n) - 0.02 + p.z * 0.0012, 0.0) / (vv + 0.06) * smoothstep(R * R * 2.5, 0.0, vv);
+        occ += max(dot(v, n) - 0.02 + p.z * 0.0012, 0.0) / (vv + 0.06) * (1.0 - smoothstep(0.0, R * R * 2.5, vv));
       }
       float ao = max(1.0 - occ * 0.17, 0.0);
       gl_FragColor = vec4(mix(ao, 1.0, smoothstep(70.0, 160.0, -p.z)), 0.0, 0.0, 1.0);

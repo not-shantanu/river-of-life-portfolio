@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CSM } from 'three/addons/csm/CSM.js';
 import { createSky, airGLSL } from '../core/sky.js';
+import { retry } from '../core/net.js';
 import { createPipeline } from '../core/pipeline.js';
 import { LEN, heightTexture, heightBounds, paletteTexture, shadeTexture, paintShade, riverX, heightAt } from '../river/land.js';
 import { CHAPTERS, WATERS, EXPOSURES } from '../river/story.js';
@@ -19,7 +20,7 @@ async function loadTextures(renderer) {
   const loader = new THREE.TextureLoader();
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const one = async (file, srgb) => {
-    const t = await loader.loadAsync(`./tex/${file}`);
+    const t = await retry(() => loader.loadAsync(`./tex/${file}`));
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.anisotropy = aniso;
@@ -45,7 +46,7 @@ export function chapterPosition(t) {
 
 export async function createHub(renderer, quality, onStep = () => {}) {
   const breathe = () => new Promise((r) => setTimeout(r));
-  const [sky, tex] = await Promise.all([createSky(renderer, { small: quality.name === 'low' }), loadTextures(renderer)]);
+  const [sky, tex] = await Promise.all([createSky(renderer, { small: !!quality.small }), loadTextures(renderer)]);
   await onStep('Carving the riverbed', 0.3);
 
   const scene = new THREE.Scene();
@@ -118,12 +119,17 @@ export async function createHub(renderer, quality, onStep = () => {}) {
   water.material.uniforms.uBoat.value = boat.wake;
   await onStep('Lighting the sky', 0.7);
 
+  scene.environmentIntensity = 1.65;
+
   /* Every lit material gets cascaded shadows and the same air between it and the camera. */
   const lit = new Set();
   scene.traverse((o) => o.material?.isMeshStandardMaterial && lit.add(o.material));
+  // With the sun ahead of you, faces turned towards you live on skylight and bounce. Buildings get more
+  // of it than plants do, as pale stone and plaster really would above bright sand and water.
+  const stone = new Set();
+  [landmarks.group, coast].forEach((g) => g.traverse((o) => o.material && stone.add(o.material)));
   const airUniforms = { uHorizonTex: sky.uniforms.uHorizonTex, uAir: sky.uniforms.uAir };
   lit.forEach((m) => {
-    m.envMapIntensity = 1;
     const own = m.onBeforeCompile;
     const key = m.customProgramCacheKey();
     csm.setupMaterial(m);
@@ -132,6 +138,17 @@ export async function createHub(renderer, quality, onStep = () => {}) {
       own.call(m, s, r);
       shadows.call(m, s, r);
       Object.assign(s.uniforms, airUniforms);
+      if (stone.has(m)) {
+        s.uniforms.uSunBounce = sky.uniforms.uSunColor;
+        s.fragmentShader = s.fragmentShader
+          .replace('void main() {', 'uniform vec3 uSunBounce;\nvoid main() {')
+          .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+            // Bounce rises from sunlit water and sand: strong under ledges and towards the river, weak on
+            // tops, and swallowed by dark interiors so archways stay deep.
+            vec3 bn = inverseTransformDirection(normal, viewMatrix);
+            float lit = clamp(0.78 - 0.5 * bn.y + 0.3 * bn.z, 0.25, 1.35) * smoothstep(0.015, 0.16, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)));
+            reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * 1.15 + diffuseColor.rgb * uSunBounce * vec3(0.118, 0.102, 0.082) * lit;`);
+      }
       s.fragmentShader = s.fragmentShader
         .replace('void main() {', `${airGLSL}\nvoid main() {`)
         .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = applyAir(gl_FragColor.rgb, (vec4(-vViewPosition, 0.0) * viewMatrix).xyz);');
@@ -152,17 +169,35 @@ export async function createHub(renderer, quality, onStep = () => {}) {
   const exposure = new THREE.Vector3(1, 1, 1);
   let lastT = 0;
 
+  // Eye height and lens per chapter: close and low at home, wide in Mumbai, high over the sea.
+  const EYE = [2.6, 3.3, 4.3, 3.6, 5.0];
+  const LENS = [43, 46, 49, 47, 46];
+  const key = (list, pos) => {
+    const i = Math.min(Math.floor(pos), list.length - 2);
+    return lerp(list[i], list[i + 1], smoothstep(pos - i, 0.1, 0.9));
+  };
+
+  // On a tall screen the boat keeps to the far side of the river at Pune, so the fort fits in the picture.
+  const SIDE = [0, 7, 0, 0, 0];
+
   // Always looks down-river. Low enough that the banks rise beside you and the water fills the frame.
-  function route(t, pointer) {
+  function route(t, dt, pointer) {
     const z = -t * LEN + 28;
-    const sea = smoothstep(t, 0.86, 1);
-    const l = lift * lift * (3 - 2 * lift);
-    const y = 3.1 + Math.sin(t * Math.PI) * 0.5 + sea * 1.6 + l * 30 + portrait * 0.6;
-    drift.lerp(pointer, 0.04);
-    goal.set(riverX(z) + drift.x * 0.7, y + drift.y * 0.35, z + l * 26);
+    const pos = chapterPosition(t);
+    const l = lift;
+    const y = key(EYE, pos) + l * 17 + portrait * 0.9;
+    drift.lerp(pointer, 1 - Math.exp(-dt * 2.4));
+    goal.set(riverX(z) + drift.x * 0.7 + key(SIDE, pos) * portrait, y + drift.y * 0.35, z + l * 26);
     const lz = z - 34;
-    goalLook.set(lerp(riverX(lz), riverX(z - 60), 0.35) + drift.x * 2.2, 3.5 + sea * 0.4 + l * 4 + drift.y * 0.8, lz - l * 40);
+    goalLook.set(lerp(riverX(lz), riverX(z - 60), 0.35) + drift.x * 2.2, 3.3 + key(EYE, pos) * 0.12 - portrait * 3.4 + l * 3 + drift.y * 0.8, lz - l * 40);
     goal.y = Math.max(goal.y, heightAt(goal.x, goal.z) + 1.8);
+  }
+
+  let lens = 46;
+  function setLens() {
+    camera.fov = lens + portrait * 29;
+    camera.updateProjectionMatrix();
+    csm.updateFrustums();
   }
 
   return {
@@ -189,9 +224,7 @@ export async function createHub(renderer, quality, onStep = () => {}) {
     resize(w, h, dpr) {
       camera.aspect = w / h;
       portrait = clamp(1.3 - camera.aspect, 0, 0.8);
-      camera.fov = 46 + portrait * 22;
-      camera.updateProjectionMatrix();
-      csm.updateFrustums();
+      setLens();
       shadowAt.forEach((s) => (s.z = 1e9));
       pipe.setSize(Math.round(w * dpr), Math.round(h * dpr));
     },
@@ -207,11 +240,16 @@ export async function createHub(renderer, quality, onStep = () => {}) {
         const to = k === 'ext' ? u.uExt.value : u.uScatter.value;
         to.set(...WATERS[i][k].map((v, c) => lerp(v, WATERS[i + 1][k][c], f)));
       });
-      sky.uniforms.uAir.value.set(lerp(0.0021, 0.0011, smoothstep(pos, 3, 4)) + 0.0006 * Math.exp(-(pos ** 2) * 6), 90);
+      sky.uniforms.uAir.value.set(lerp(0.0016, 0.001, smoothstep(pos, 3, 4)) + 0.0002 * Math.exp(-(pos ** 2) * 6), 90);
 
       const speed = dt > 0 ? (progress - lastT) / dt : 0;
       lastT = progress;
-      route(progress, pointer);
+      const want = key(LENS, pos);
+      if (Math.abs(want - lens) > 0.12) {
+        lens = want;
+        setLens();
+      }
+      route(progress, dt, pointer);
       if (!started) {
         camera.position.copy(goal);
         lookNow.copy(goalLook);
@@ -231,11 +269,16 @@ export async function createHub(renderer, quality, onStep = () => {}) {
       // Near shadows follow every step; the wide ones are only redrawn after the camera has moved.
       const keep = csm.lights.map((l) => [l.position.clone(), l.target.position.clone()]);
       csm.update();
+      // At most one map per frame once running, so shadows never cause a hitch.
+      let drawn = false;
       csm.lights.forEach((l, k) => {
         const s = shadowAt[k];
         l.color.copy(shared.uSunColor.value);
         const moved = Math.hypot(camera.position.x - s.x, camera.position.z - s.z);
-        const due = moved > [0.05, 2.5, 6][k] || s.sun.dot(sun) < 0.99999 || (k === 0 && ++s.age > 3);
+        s.age++;
+        const wants = moved > [0.4, 2.5, 6][k] || s.sun.dot(sun) < 0.99998 || (k === 0 && s.age > 5);
+        const due = wants && (!drawn || moved > 30);
+        drawn ||= due;
         if (due) {
           s.x = camera.position.x;
           s.z = camera.position.z;
@@ -253,15 +296,28 @@ export async function createHub(renderer, quality, onStep = () => {}) {
       terrain.userData.update(camera.position);
       grass.userData.update(camera.position.x, camera.position.z);
       forest.userData.update(camera.position.x, camera.position.z);
-      boat.update(t, dt, camera.position.z, speed, 1 - portrait);
+      boat.update(t, dt, camera.position.z, speed, portrait, progress);
       boat.mesh.visible = lift < 0.9;
       birds.update(camera);
       water.userData.update(camera);
       const z = -progress * LEN;
-      active = landmarks.stations.find((s) => z < s.z + 48 && z > s.z - 12)?.chapter ?? null;
+      active = landmarks.stations.find((s) => z < s.z + 48 + portrait * 100 && (z > s.z - 12 || s.chapter.id === 'ocean'))?.chapter ?? null;
       landmarks.group.children.forEach((g) => (g.visible = g.position.z < camera.position.z + 60));
       coast.visible = camera.position.z < -300;
       return active;
+    },
+    /** Fewer blades of grass, for devices that struggle with geometry rather than pixels. */
+    thinGrass(k) {
+      grass.userData.thin(k);
+    },
+    /** Builds every shader ahead of the first frame, for the same targets that will be drawn to. */
+    async compile() {
+      renderer.setRenderTarget(pipe.land);
+      const a = renderer.compileAsync(scene, camera);
+      renderer.setRenderTarget(pipe.frame);
+      const b = renderer.compileAsync(waterScene, camera);
+      renderer.setRenderTarget(null);
+      await Promise.all([a, b]);
     },
     render() {
       return pipe.render(scene, waterScene);

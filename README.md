@@ -1,6 +1,6 @@
 # River of Life
 
-Shantanu Khoraskar's portfolio: one day on a river, from dawn in Nanded to sunset at sea.
+Shantanu Khoraskar's portfolio: one sunny day on a river, from Nanded to the open sea.
 
     npm install
     npm run dev        # http://localhost:5173

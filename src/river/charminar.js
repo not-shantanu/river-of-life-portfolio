@@ -48,7 +48,7 @@ function faceted(geometry) {
 
 export function createCharminar() {
   const root = new THREE.Group();
-  const stone = masonryMaterial('#cdb894');
+  const stone = masonryMaterial('#cdb894', { course: 0.8, joint: 0.13 });
   const light = masonryMaterial('#e2d3b4', { streaks: 0.6 });
   const shade = masonryMaterial('#a8946f');
   const deep = new THREE.MeshStandardMaterial({ color: '#3a3128', roughness: 1 });

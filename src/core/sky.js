@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { retry, toHalf } from './net.js';
 
 /**
  * Chapter skies. Each one is a panorama rendered offline (tools/sky): physical atmosphere and
@@ -40,20 +41,29 @@ vec3 airAmount(vec3 ray) {
   float od = uAir.x * max(d - 12.0, 0.0) * h * exp(-cameraPosition.y / uAir.y);
   return 1.0 - exp(-od * vec3(0.78, 1.0, 1.3));
 }
-vec3 applyAir(vec3 col, vec3 ray) { return mix(col, horizonColor(ray), airAmount(ray)); }
+vec3 applyAir(vec3 col, vec3 ray) {
+  // Hills stand in front of sky that is bluer and deeper than the horizon line, so their haze is too;
+  // and it never quite closes, or they turn into paper cut-outs.
+  float up = smoothstep(0.015, 0.2, ray.y / max(length(ray), 1e-3));
+  return mix(col, horizonColor(ray) * mix(vec3(1.0), vec3(0.52, 0.68, 0.88), up), min(airAmount(ray), mix(1.0, 0.8, up)));
+}
 `;
 
 export async function createSky(renderer, { small = false } = {}) {
-  const meta = await (await fetch('./sky/sky.json')).json();
+  const meta = await retry(async () => {
+    const r = await fetch('./sky/sky.json');
+    if (!r.ok) throw new Error(`sky.json ${r.status}`);
+    return r.json();
+  });
   const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const loader = new THREE.TextureLoader();
   const load = async (id, tiny) => {
-    const t = await loader.loadAsync(`./sky/${id}${tiny ? '-s' : ''}.webp`);
+    const t = await retry(() => loader.loadAsync(`./sky/${id}${tiny ? '-s' : small ? '-m' : ''}.webp`));
     t.colorSpace = THREE.NoColorSpace;
     t.wrapS = THREE.RepeatWrapping;
     t.minFilter = THREE.LinearMipmapLinearFilter;
     t.anisotropy = aniso;
-    t.userData.lod = tiny ? 2 : 0;
+    t.userData.lod = tiny ? 2 : small ? 1 : 0;
     return t;
   };
 
@@ -61,7 +71,6 @@ export async function createSky(renderer, { small = false } = {}) {
   const maps = await Promise.all(SKY_IDS.map((id) => load(id, true)));
   let sharpFrom = 0;
   async function sharpen() {
-    if (small) return;
     for (const i of [0, 1, 2, 3, 4]) {
       const t = await load(SKY_IDS[i], false);
       renderer.initTexture(t);
@@ -72,7 +81,8 @@ export async function createSky(renderer, { small = false } = {}) {
   }
 
   const horizonData = new Float32Array(32 * 4);
-  const horizonTex = new THREE.DataTexture(horizonData, 32, 1, THREE.RGBAFormat, THREE.FloatType);
+  const horizonHalf = toHalf(horizonData);
+  const horizonTex = new THREE.DataTexture(horizonHalf, 32, 1, THREE.RGBAFormat, THREE.HalfFloatType);
   horizonTex.wrapS = THREE.RepeatWrapping;
   horizonTex.minFilter = horizonTex.magFilter = THREE.LinearFilter;
 
@@ -140,7 +150,7 @@ export async function createSky(renderer, { small = false } = {}) {
           vec3 d = normalize(vDir);
           // Clamped so a bright cloud edge never turns into a speckle on a wall.
           vec3 c = min(skyColor(vec3(d.x, max(d.y, 0.0), d.z), 4.0), vec3(3.0));
-          gl_FragColor = vec4(mix(c, uGround, smoothstep(0.02, -0.12, d.y)), 1.0);
+          gl_FragColor = vec4(mix(c, uGround, 1.0 - smoothstep(-0.12, 0.02, d.y)), 1.0);
         }`,
     }),
   );
@@ -181,8 +191,9 @@ export async function createSky(renderer, { small = false } = {}) {
       uniforms.uSunColor.value.copy(a.sun).lerp(b.sun, f);
       uniforms.uSunDir.value.copy(a.dir).lerp(b.dir, f).normalize();
       uniforms.uSkyAmbient.value.copy(a.sky).lerp(b.sky, f);
-      uniforms.uSunDisc.value = smooth(3.55, 3.95, pos);
+      uniforms.uSunDisc.value = 1;
       for (let k = 0; k < 32; k++) for (let c = 0; c < 3; c++) horizonData[k * 4 + c] = a.hor[k][c] + (b.hor[k][c] - a.hor[k][c]) * f;
+      toHalf(horizonData, horizonHalf);
       horizonTex.needsUpdate = true;
 
       const key = i + f;

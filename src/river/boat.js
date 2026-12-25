@@ -51,16 +51,19 @@ export function createBoat(shared) {
   };
   mesh.scale.setScalar(1);
   let sway = 0;
+  let pace = 0;
   let z = 0;
   return {
     mesh,
     wake: new THREE.Vector4(0, 0, 0, -1),
-    update(t, dt, camZ, speed, room = 1) {
-      z = camZ - 14 - Math.min(Math.abs(speed) * 60, 3) - Math.sin(t * 0.23) * 0.5;
+    update(t, dt, camZ, speed, portrait = 0, progress = 0) {
+      // A wheel notch is a jolt; a boat answers it slowly.
+      pace += (Math.abs(speed) - pace) * (1 - Math.exp(-dt * 2.2));
+      z = camZ - 14 - portrait * 9 - Math.min(pace * 60, 3) - Math.sin(t * 0.23) * 0.5;
       const w = Math.min(halfWidth(z) * 0.28, 2.4);
-      const x = riverX(z) + (Math.sin(t * 0.31) * w * 0.5 + w * 0.12) * room;
+      const x = riverX(z) + (Math.sin(t * 0.31) * w * 0.4 + w * 0.12) * (1 - portrait) - Math.exp(-(((progress - 0.05) / 0.05) ** 2)) * w * 0.75;
       const heading = Math.atan2(riverX(z - 3) - riverX(z + 3), -6);
-      sway += (Math.min(Math.abs(speed) * 8, 0.25) - sway) * Math.min(1, dt * 2);
+      sway += (Math.min(pace * 8, 0.25) - sway) * Math.min(1, dt * 2);
       mesh.position.set(x, -0.05 + Math.sin(t * 1.3) * 0.025, z);
       mesh.rotation.set(Math.sin(t * 1.1) * 0.05 - sway * 0.2, heading + Math.PI + 0.62 + Math.sin(t * 0.4) * 0.2, Math.sin(t * 0.9 + 1) * 0.07);
       this.wake.set(x, z, Math.sin(heading), Math.cos(heading));

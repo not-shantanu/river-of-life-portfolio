@@ -50,19 +50,43 @@ export function createCoast(tex) {
     band.position.y = by;
     lightHouse.add(band);
   }
-  const lanternRoom = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.4, 1.4, 1.6, 48),
-    new THREE.MeshStandardMaterial({ color: '#222', metalness: 0.4, roughness: 0.4, emissive: '#ffb46b', emissiveIntensity: 0.35 }),
-  );
-  lanternRoom.position.y = 15.2;
-  lightHouse.add(lanternRoom);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.7, 1.4, 48), new THREE.MeshStandardMaterial({ color: '#2a2a28', metalness: 0.5, roughness: 0.4 }));
-  roof.position.y = 16.6;
-  lightHouse.add(roof);
+  const part = (geometry, color, x, y, z, rest = {}) => {
+    const m = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...rest }));
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    lightHouse.add(m);
+    return m;
+  };
+  // Gallery with a railing, a glazed lantern between mullions, a cap and a finial.
+  part(new THREE.CylinderGeometry(1.9, 1.35, 0.5, 40), '#e8e3d8', 0, 15.1, 0);
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2;
+    part(new THREE.CylinderGeometry(0.03, 0.03, 0.8, 6), '#34383a', Math.cos(a) * 1.78, 15.75, Math.sin(a) * 1.78);
+  }
+  for (const ry of [15.75, 16.12]) part(new THREE.TorusGeometry(1.78, 0.035, 6, 40).rotateX(Math.PI / 2), '#34383a', 0, ry, 0);
+  part(new THREE.CylinderGeometry(0.92, 0.92, 1.5, 12), '#9fb9c4', 0, 16.1, 0, { roughness: 0.08, metalness: 0.75 });
+  for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * Math.PI * 2;
+    part(new THREE.BoxGeometry(0.07, 1.5, 0.07), '#2f3436', Math.cos(a) * 0.95, 16.1, Math.sin(a) * 0.95);
+  }
+  part(new THREE.CylinderGeometry(0.22, 1.25, 0.95, 40), '#b23a2c', 0, 17.3, 0);
+  part(new THREE.SphereGeometry(0.2, 16, 12), '#2f3436', 0, 17.92, 0);
+  // Door and slit windows on the side that faces the river.
+  part(new THREE.BoxGeometry(0.85, 1.7, 0.2), '#3d5a5c', 0, 2.05, 1.48);
+  for (const wy of [6, 10, 13.2]) part(new THREE.BoxGeometry(0.34, 0.75, 0.2), '#26302f', 0, wy, 1.42 - wy * 0.018);
+  // It stands on its own hump of rock, joined to the spit.
+  for (const [mx, mz, ms, seed] of [[0, 0, 4.6, 7], [2.8, 1.6, 3.1, 12], [-2.6, 2.2, 2.7, 3], [1, -3, 3.4, 9]]) {
+    const mound = new THREE.Mesh(rockGeometry(seed, 3), rockMaterial(tex, { color: '#8a837a', moss: 0.2 }));
+    mound.scale.set(ms, ms * 0.55, ms);
+    mound.position.set(mx, -1.5, mz);
+    mound.castShadow = mound.receiveShadow = true;
+    lightHouse.add(mound);
+  }
   lightHouse.position.set(48, Math.max(heightAt(xMouth + 48, zMouth - 25), 0), -25);
   const tower3 = new THREE.Group();
   tower3.add(lightHouse);
-  group.add(bakeStatic(tower3));
+  tower3.traverse((o) => o.isMesh && (o.receiveShadow = true));
+  group.add(tower3);
 
   // A clipper under full sail heading out to the open sea. Model waterline sits at y ≈ 6.3.
   const ship = buildCuttySark(THREE, [], false);

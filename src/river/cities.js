@@ -3,10 +3,23 @@ import buildGatewayOfIndia from '../vendor/railisland-gateway-of-india.js';
 import { createCharminar } from './charminar.js';
 import { createShaniwarWada } from './shaniwar.js';
 import { createHouse } from './house.js';
-import { smoothCyl } from './smooth.js';
+import { masonryMaterial } from './masonry.js';
 
-const mat = (hex, rough = 0.86, metal = 0.02) =>
-  new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal, envMapIntensity: 0.3 });
+// The bought-in Gateway model comes in flat paint colours. Its real stone is yellow Kharodi basalt.
+const STONE = new Map();
+function gatewayStone(material) {
+  if (STONE.has(material)) return STONE.get(material);
+  const hsl = material.color.getHSL({}, THREE.SRGBColorSpace);
+  let next = material;
+  if (hsl.l < 0.2 || material.metalness > 0.3) next = material;
+  else if (hsl.s < 0.13) next = masonryMaterial('#3f372d', { streaks: 0.3 });
+  else {
+    const color = material.color.clone().setHSL(hsl.h, hsl.s * 0.72, Math.min(hsl.l * 0.94, 0.6), THREE.SRGBColorSpace);
+    next = masonryMaterial(color, { course: 0.62, joint: 0.3, streaks: 0.8 });
+  }
+  STONE.set(material, next);
+  return next;
+}
 
 /** Mumbai — the Gateway alone on the bank. */
 export function mumbaiWaterfront() {
@@ -17,7 +30,9 @@ export function mumbaiWaterfront() {
   gate.scale.setScalar(0.48);
   gate.position.set(0, 0, 2.5);
   gate.traverse((o) => {
-    if (o.isMesh) o.castShadow = o.receiveShadow = true;
+    if (!o.isMesh) return;
+    o.castShadow = o.receiveShadow = true;
+    o.material = Array.isArray(o.material) ? o.material.map(gatewayStone) : gatewayStone(o.material);
   });
   g.add(gate);
 
@@ -42,12 +57,10 @@ export function hyderabadQuarter() {
   const g = new THREE.Group();
   // Real-scale model (20 m square, 48 m minarets), sized to match the Gateway.
   const landmark = createCharminar();
-  landmark.scale.setScalar(0.62);
+  landmark.scale.setScalar(0.56);
+  // Set back down-river, so all four minarets fit the frame when the boat arrives.
+  landmark.position.set(-3, 0, -13);
   g.add(landmark);
-
-  const plaza = smoothCyl(11.5, 11.5, 0.3, mat('#c4b49a', 0.95), 64);
-  plaza.position.y = 0.1;
-  g.add(plaza);
 
   g.scale.setScalar(1.2);
   return g;

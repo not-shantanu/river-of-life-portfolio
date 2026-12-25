@@ -5,11 +5,11 @@ exe = os.environ.get('SKY_BIN', os.path.join(here, 'sky')); W, H = (int(sys.argv
 only = sys.argv[3:] 
 # name, sunAz, sunEl, coverage, density, cirrus, mie, seed, base, top, direct sun through cloud, target key
 MOODS = [
- ('nanded',   -38, 10, .40, 26, .50, .0080, 3, 1.5, 3.4, 1.0, 1.0),
- ('pune',      24, 46, .82, 30, .20, .0100, 8, 1.1, 4.4, .42, 0.92),
- ('mumbai',    42, 34, .47, 30, .45, .0060, 5, 1.3, 3.9, 1.0, 1.05),
- ('hyderabad', 40, 14, .42, 26, .45, .0090, 12, 1.6, 3.6, 1.0, 1.0),
- ('ocean',     11,  3.0, .37, 24, .70, .0085, 21, 1.4, 3.3, 1.0, 0.86),
+ ('nanded',   -25, 18, .30, 24, .18, .0045, 3, 1.5, 3.0, 1.0, 1.0),
+ ('pune',     -14, 27, .32, 24, .08, .0035, 8, 1.4, 3.2, 1.0, 1.0),
+ ('mumbai',    -4, 29, .28, 24, .10, .0040, 15, 1.5, 3.2, 1.0, 1.0),
+ ('hyderabad',  6, 21, .30, 24, .20, .0045, 12, 1.6, 3.1, 1.0, 1.0),
+ ('ocean',   11, 14, .30, 24, .22, .0045, 21, 1.5, 3.1, 1.0, 0.95),
 ]
 path = os.path.join(out, 'sky.json'); meta = json.load(open(path)) if os.path.exists(path) else {}
 for n, az, el, cov, den, cir, mie, seed, b, t, direct, key in MOODS:
@@ -33,5 +33,6 @@ for n, az, el, cov, den, cir, mie, seed, b, t, direct, key in MOODS:
     img = np.clip(enc, 0, 255).astype('u1')[::-1, :, ::-1]
     cv2.imwrite(os.path.join(out, n + '.webp'), img, [cv2.IMWRITE_WEBP_QUALITY, 93])
     small = cv2.resize(img, (1024, 256), interpolation=cv2.INTER_AREA); cv2.imwrite(os.path.join(out, n + '-s.webp'), small, [cv2.IMWRITE_WEBP_QUALITY, 93])
+    mid = cv2.resize(img, (2048, 512), interpolation=cv2.INTER_AREA); cv2.imwrite(os.path.join(out, n + '-m.webp'), mid, [cv2.IMWRITE_WEBP_QUALITY, 92])
     print(n, 'gain', round(gain, 3), 'sun', meta[n]['sun'], 'sky', meta[n]['sky'], os.path.getsize(os.path.join(out, n + '.webp')) // 1024, 'KB', flush=True)
 json.dump(meta, open(path, 'w'))

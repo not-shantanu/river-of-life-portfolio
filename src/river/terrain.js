@@ -78,12 +78,13 @@ export function createTerrain(shared, tex) {
         float rocky = smoothstep(0.13, 0.27, slope + (macro.r - 0.5) * 0.09 + (n1.b - 0.5) * 0.06);
         gBump = vec3(slopeOf(vec4(n1, 0.0)).x, 0.0, -slopeOf(vec4(n1, 0.0)).y) * 1.5 * (1.0 - mixFar) + vec3(slopeOf(vec4(n2, 0.0)).x, 0.0, -slopeOf(vec4(n2, 0.0)).y) * 0.5;
         float wetness = 1.0 - smoothstep(0.02, 0.34 + (macro.g - 0.5) * 0.25, vW.y);
+        vec3 wdx = dFdx(vW), wdy = dFdy(vW);
         if (rocky > 0.01) {
           float f = vW.y > 24.0 ? 0.018 : 0.085;
           vec2 w = abs(Nw.xz); w /= w.x + w.y + 1e-4;
           vec2 ux = vW.zy * f, uz = vW.xy * f;
-          vec3 r = texture2D(tRock, ux).rgb * w.x + texture2D(tRock, uz).rgb * w.y;
-          vec3 rn = texture2D(tRockN, ux).rgb * w.x + texture2D(tRockN, uz).rgb * w.y;
+          vec3 r = textureGrad(tRock, ux, wdx.zy * f, wdy.zy * f).rgb * w.x + textureGrad(tRock, uz, wdx.xy * f, wdy.xy * f).rgb * w.y;
+          vec3 rn = textureGrad(tRockN, ux, wdx.zy * f, wdy.zy * f).rgb * w.x + textureGrad(tRockN, uz, wdx.xy * f, wdy.xy * f).rgb * w.y;
           float strata = 0.8 + 0.4 * nz(vec2(vW.y * 0.045, macro.r * 0.06)).r;
           vec3 rc = r / 0.25 * pal(4.0, vW.z) * strata * mix(0.62, 1.1, rn.b);
           rc = mix(rc, T.rgb * 0.7, smoothstep(0.5, 0.95, Nw.y + (macro.g - 0.5) * 0.5) * 0.5);
@@ -103,7 +104,8 @@ export function createTerrain(shared, tex) {
         '#include <aomap_fragment>',
         `reflectedLight.indirectDiffuse *= gShade;
         reflectedLight.directDiffuse *= mix(1.0, gShade, smoothstep(90.0, 160.0, dist));
-        reflectedLight.indirectSpecular *= gShade * 0.6;`,
+        reflectedLight.indirectSpecular *= gShade * 0.6;
+        reflectedLight.directSpecular *= 0.12;`,
       );
   };
 

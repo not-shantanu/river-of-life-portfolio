@@ -2,70 +2,94 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Shantanu Khoraskar, product designer: River of Life</title>
     <meta name="description" content="Shantanu Khoraskar is a Product Designer II at Seismic. Travel the river from Nanded to Pune, Mumbai, Hyderabad and the sea, and see the work along the way." />
     <meta name="theme-color" content="#d9d3c3" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Shantanu Khoraskar: River of Life" />
-    <meta property="og:description" content="A product designer's life as one day on a river, from dawn in Nanded to sunset at sea." />
+    <meta property="og:description" content="A product designer's life as one sunny day on a river, from Nanded to the open sea." />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="./sky/sky.json" as="fetch" crossorigin />
     <link rel="preload" href="./sky/nanded-s.webp" as="image" crossorigin />
+    <noscript><style>.loader, .ui, #gl { display: none !important; } html, body { overflow: auto !important; height: auto !important; } .about { position: static !important; transform: none !important; visibility: visible !important; margin: auto; } .about .close { display: none; }</style></noscript>
   </head>
   <body class="is-loading">
-    <canvas id="gl" aria-label="An interactive river landscape. The same story is available as text under About."></canvas>
-    <div id="labels" aria-hidden="true"></div>
+    <canvas id="gl" role="img" aria-label="A sunlit river landscape you travel by scrolling. The same story is available as text under About."></canvas>
 
-    <div class="ui">
+    <div class="ui" data-ui>
       <header class="top">
-        <a class="name" href="#about" data-open-about>
+        <button class="name" data-open-about>
           <strong>Shantanu Khoraskar</strong>
           <span>Product Designer II, Seismic</span>
-        </a>
+        </button>
         <div class="tools">
-          <button class="text-btn" data-sound aria-pressed="false">Sound off</button>
+          <button class="text-btn" data-sound aria-pressed="false"><i class="mark" aria-hidden="true"></i>Sound</button>
+          <button class="text-btn" data-pause aria-pressed="false"><i class="mark" aria-hidden="true"></i>Pause motion</button>
           <button class="text-btn" data-open-about>About</button>
         </div>
       </header>
 
-      <section class="opening" data-opening>
-        <h1>River of Life</h1>
-        <p>One day on the water, from dawn in Nanded to sunset at sea. <span data-how>Scroll</span> to drift.</p>
-      </section>
+      <main>
+        <section class="opening" data-opening>
+          <h1>River of Life</h1>
+          <p>One sunny day on the water, from Nanded to the open sea. <span data-how>Scroll</span> to drift.</p>
+        </section>
 
-      <section class="chapter" data-chapter aria-live="polite" hidden>
-        <p class="chapter-years" data-ch-years></p>
-        <h2><span data-ch-title></span> <span class="native" lang="mr" data-ch-native></span></h2>
-        <p class="chapter-line" data-ch-line></p>
-        <button class="go" data-enter-btn>Step inside</button>
-        <ul class="products" data-products hidden></ul>
-      </section>
+        <section class="chapter" data-chapter aria-live="polite" data-scrolls hidden>
+          <p class="chapter-years" data-ch-years></p>
+          <h2><span data-ch-title></span> <span class="native" lang="mr" data-ch-native></span></h2>
+          <p class="chapter-line" data-ch-line></p>
+          <button class="go" data-enter-btn>Step inside</button>
+          <ul class="products" data-products hidden></ul>
+        </section>
+      </main>
 
       <nav class="river-nav" aria-label="Chapters">
         <svg viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true">
           <path data-river-line />
           <path data-river-done />
         </svg>
-        <i class="here" data-here></i>
         <ol data-stops></ol>
+        <i class="here" data-here></i>
       </nav>
     </div>
 
-    <section class="sheet" data-sheet data-scrolls aria-hidden="true" inert>
-      <button class="go back" data-leave>Back to the river</button>
+    <div id="labels" data-labels></div>
+
+    <section class="sheet" data-sheet data-scrolls aria-label="Chapter" inert>
+      <div class="exit"><button class="go back" data-leave>Back to the river</button></div>
       <div data-sheet-body></div>
     </section>
 
-    <aside class="about" data-about data-scrolls role="dialog" aria-modal="true" aria-label="About Shantanu" inert>
-      <button class="text-btn close" data-close-about>Close</button>
-      <h2>Shantanu Khoraskar</h2>
+    <aside class="about" data-about data-scrolls role="dialog" aria-modal="true" aria-labelledby="about-title" inert>
+      <div class="exit"><button class="go back close" data-close-about>Close</button></div>
+      <h2 id="about-title">Shantanu Khoraskar</h2>
       <p class="lead">
-        Product Designer II at Seismic, in Hyderabad. Previously at Highspot, Instinct Innovations in Mumbai, and Studio Vitamin D, Cling and Epsilon in Pune.
-        Founder of Netnimbus, and builder of SearchQuik, Gridport and Reapply.today.
+        I'm a product designer in Hyderabad. I trained as a mechanical engineer in Pune, became a designer while I was still studying, and now work on
+        content, analytics and AI tools at Highspot, which is merging into Seismic. In my own time I build products of my own.
       </p>
-      <div data-about-body></div>
-      <h3>Elsewhere</h3>
+      <div data-about-body>
+        <noscript>
+          <h3>Roles</h3>
+          <ul>
+            <li>Product Designer II, Seismic, Hyderabad</li>
+            <li>Product Designer, Highspot, Hyderabad</li>
+            <li>UX Designer, Instinct Innovations, Mumbai</li>
+            <li>User Experience Designer and Visual Designer, Studio Vitamin D, Pune</li>
+            <li>User Interface Designer, Cling Info Tech Works, Pune</li>
+            <li>Graphic Design Intern, Epsilon Creative Agency, Pune</li>
+          </ul>
+          <h3>Things I build myself</h3>
+          <ul>
+            <li><a href="https://searchquik.com">SearchQuik</a></li>
+            <li><a href="https://www.figma.com/community/plugin/1489508426508558453/gridport">Gridport</a></li>
+            <li><a href="https://reapply.today">Reapply.today</a></li>
+            <li><a href="https://netnimbus.in">Netnimbus</a></li>
+          </ul>
+        </noscript>
+      </div>
+      <h3>Find me on</h3>
       <p class="links">
         <a href="https://www.linkedin.com/in/shantanukhoraskar" target="_blank" rel="noopener">LinkedIn</a>
         <a href="https://dribbble.com/Shantanu_k" target="_blank" rel="noopener">Dribbble</a>
@@ -75,7 +99,10 @@
     <div class="loader" data-loader>
       <div class="loader-in">
         <p class="loader-name">Shantanu Khoraskar</p>
-        <svg viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true"><path data-load-line pathLength="1" /></svg>
+        <p class="loader-role">Product Designer II, Seismic</p>
+      </div>
+      <svg viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true"><path class="bed" data-load-bed /><path data-load-line pathLength="1" /></svg>
+      <div class="loader-in">
         <p class="loader-step" data-load-text role="status">Finding the spring</p>
         <div class="begin">
           <button class="go" data-begin="sound">Begin with sound</button>
@@ -84,7 +111,6 @@
       </div>
     </div>
 
-    <noscript><p class="nojs">This site draws a river in 3D and needs JavaScript. You can reach Shantanu on <a href="https://www.linkedin.com/in/shantanukhoraskar">LinkedIn</a>.</p></noscript>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

@@ -15,7 +15,7 @@ export const CHAPTERS = [
     native: 'नांदेड',
     city: 'Nanded',
     when: 'Until 2019',
-    line: 'Where the river starts: school years, science notebooks, and the first marks before Pune.',
+    line: 'Home. I finished school here, in science, before leaving for Pune.',
     side: 1,
     world: 'childhood',
     enterable: true,
@@ -35,7 +35,7 @@ export const CHAPTERS = [
     native: 'पुणे',
     city: 'Pune',
     when: '2019 to 2024',
-    line: 'Mechanical engineering at VIIT by day. Epsilon, Cling and Studio Vitamin D, where design became the job.',
+    line: 'I came to study mechanical engineering, joined the student design team, and was working as a designer before I graduated.',
     side: -1,
     world: 'pune',
     enterable: true,
@@ -59,7 +59,7 @@ export const CHAPTERS = [
     native: 'मुंबई',
     city: 'Mumbai',
     when: '2024 to 2025',
-    line: 'Tiny Command at Instinct Innovations: node-based automation, 15+ features, 500+ testers, and a design pod to mentor.',
+    line: 'I designed Tiny Command, a tool for building automations, and tested its features with more than 500 potential users.',
     side: 1,
     world: 'mumbai',
     enterable: true,
@@ -83,7 +83,7 @@ export const CHAPTERS = [
     native: 'हैदराबाद',
     city: 'Hyderabad',
     when: '2025 to now',
-    line: 'Highspot, then Seismic. Content, analytics, AI that turns documents into audio, and a global design system.',
+    line: 'I design for Highspot, now merging into Seismic: content, analytics, and AI that turns documents into audio.',
     side: -1,
     world: 'hyderabad',
     enterable: true,
@@ -113,7 +113,7 @@ export const CHAPTERS = [
     native: 'समुद्र',
     city: '',
     when: 'Open water',
-    line: 'Everything I ship with my own name on it.',
+    line: 'The things I build and ship on my own.',
     side: 1,
     world: null,
     enterable: false,
@@ -146,20 +146,20 @@ export const MOODS = [
 ];
 
 // What the river is like to look into at each chapter: how fast light dies in it (per metre, RGB)
-// and the colour it scatters back. A clear spring, a silty monsoon flood, a city creek, then sea.
-// Camera exposure and white balance (RGB) per chapter: opened up under the monsoon cloud, stopped down for the sunset.
+// and the colour it scatters back. Clear in the sun all the way, bluer towards the sea.
+// Camera exposure and white balance (RGB) per chapter. One sunny day, so they stay close together.
 export const EXPOSURES = [
-  [1.05, 1.05, 1.05],
-  [2.5, 2.25, 1.92],
-  [2.12, 2.0, 1.84],
-  [1.38, 1.35, 1.29],
-  [1.0, 1.0, 1.0],
+  [1.32, 1.29, 1.25],
+  [1.6, 1.57, 1.51],
+  [1.6, 1.57, 1.51],
+  [1.36, 1.33, 1.28],
+  [1.2, 1.18, 1.15],
 ];
 
 export const WATERS = [
-  { ext: [1.05, 0.5, 0.62], scatter: [0.02, 0.045, 0.036] },
-  { ext: [1.0, 0.85, 1.35], scatter: [0.07, 0.066, 0.04] },
-  { ext: [1.1, 0.68, 0.85], scatter: [0.028, 0.05, 0.043] },
-  { ext: [1.05, 0.6, 0.72], scatter: [0.027, 0.046, 0.036] },
-  { ext: [0.75, 0.2, 0.17], scatter: [0.01, 0.042, 0.055] },
+  { ext: [0.95, 0.36, 0.42], scatter: [0.016, 0.05, 0.045] },
+  { ext: [0.95, 0.38, 0.46], scatter: [0.02, 0.054, 0.045] },
+  { ext: [0.95, 0.36, 0.4], scatter: [0.016, 0.052, 0.05] },
+  { ext: [0.95, 0.34, 0.38], scatter: [0.015, 0.05, 0.05] },
+  { ext: [0.8, 0.2, 0.17], scatter: [0.01, 0.045, 0.06] },
 ];

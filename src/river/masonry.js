@@ -24,10 +24,11 @@ float masonFbm(vec3 p) {
 `;
 
 /** Lime-plastered stone: mottled tone, fine grit and dark rain streaks down the walls. */
-export function masonryMaterial(color, { roughness = 0.88, streaks = 1 } = {}) {
+export function masonryMaterial(color, { roughness = 0.88, streaks = 1, course = 0, joint = 0.35 } = {}) {
   const material = new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.02 });
   material.onBeforeCompile = (s) => {
     s.uniforms.uStreaks = { value: streaks };
+    s.uniforms.uCourse = { value: new THREE.Vector2(course, joint) };
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vMason;\nvarying vec3 vMasonN;\nvarying float vMasonY;')
       .replace(
@@ -38,7 +39,7 @@ export function masonryMaterial(color, { roughness = 0.88, streaks = 1 } = {}) {
         vMasonN = normalize(mat3(modelMatrix) * objectNormal);`,
       );
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${masonryGLSL}\nvarying float vMasonY;\nuniform float uStreaks;`)
+      .replace('#include <common>', `#include <common>\n${masonryGLSL}\nvarying float vMasonY;\nuniform float uStreaks;\nuniform vec2 uCourse;`)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -48,6 +49,19 @@ export function masonryMaterial(color, { roughness = 0.88, streaks = 1 } = {}) {
         float vertical = 1.0 - abs(vMasonN.y);
         diffuseColor.rgb *= 0.8 + tone * 0.32 + grit * 0.1;
         diffuseColor.rgb *= 1.0 - smoothstep(0.5, 0.78, streak) * 0.38 * vertical * uStreaks;
+        // Courses of cut stone with staggered joints; they fade out before they could shimmer.
+        if (uCourse.x > 0.0) {
+          float along = abs(vMasonN.x) > abs(vMasonN.z) ? vMason.z : vMason.x;
+          vec2 q = vec2(along / (uCourse.x * 2.3), vMason.y / uCourse.x);
+          vec2 fw = fwidth(q);
+          float row = floor(q.y);
+          q.x += 0.5 * mod(row, 2.0) + 0.17 * masonHash(vec3(row, 3.0, 1.0));
+          vec2 f = abs(fract(q) - 0.5);
+          float line = max(smoothstep(0.472 - fw.x, 0.492, f.x), smoothstep(0.44 - fw.y, 0.485, f.y));
+          float keep = vertical * (1.0 - smoothstep(0.18, 0.5, max(fw.x, fw.y)));
+          diffuseColor.rgb *= 1.0 + (masonHash(vec3(floor(q), 5.0)) - 0.5) * 0.24 * keep;
+          diffuseColor.rgb *= 1.0 - line * uCourse.y * keep;
+        }
         // Ground damp and soot creep up the base.
         diffuseColor.rgb *= mix(0.72, 1.0, smoothstep(0.0, 2.5, vMasonY - masonNoise(vMason * 0.6) * 1.5));`,
       )

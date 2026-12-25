@@ -13,15 +13,17 @@ const ss = THREE.MathUtils.smoothstep;
 
 // What grows where: neem and mango everywhere, banyan by the water, gulmohar and trumpet trees as
 // accents rather than confetti, ashoka near the towns, coconut palms thickening towards the coast.
-function speciesFor(t, d, r) {
+function speciesFor(t, d, r, town) {
   const palm = 0.02 + 0.5 * ss(t, 0.66, 0.9);
   if (r < palm) return 'palm';
   r = (r - palm) / (1 - palm);
   if (r < 0.018) return 'blossom';
   if (r < 0.05) return 'gulmohar';
   if (r < 0.075 + (d < 22 ? 0.2 : 0.1)) return 'banyan';
-  if (r < 0.33) return 'ashoka';
-  return 'leafy';
+  // Ashoka is planted by people, in rows and gardens, so it keeps close to the towns.
+  if (town && r < 0.42) return 'ashoka';
+  if (r > 0.86) return 'babul';
+  return r > 0.5 ? 'neem' : 'leafy';
 }
 
 const windGLSL = /* glsl */ `
@@ -53,7 +55,7 @@ function plantMaterial(shared, near, { leaf = false, ...params }) {
         float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }`,
       )
       // Hands over to the billboard with a stipple; the two patterns are exact complements.
-      .replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'if (ign(gl_FragCoord.xy) <= smoothstep(uNear - 9.0, uNear, vCamD)) discard;\nvec4 diffuseColor = vec4(diffuse, opacity);');
+      .replace('vec4 diffuseColor = vec4( diffuse, opacity );', 'if (ign(gl_FragCoord.xy) <= smoothstep(uNear - 4.5, uNear, vCamD)) discard;\nvec4 diffuseColor = vec4(diffuse, opacity);');
     if (!leaf) return;
     s.fragmentShader = s.fragmentShader
       .replace(
@@ -130,8 +132,8 @@ export function createForest(renderer, shared, tex, quality, { avoid = [], sight
 
   const tintFor = (t, kind) => {
     moodAt(t, mood);
-    const v = 0.82 + random() * 0.36;
-    const warm = (random() - 0.5) * 0.16;
+    const v = 0.76 + random() * 0.5;
+    const warm = (random() - 0.42) * 0.3;
     const k = kind === 'gulmohar' || kind === 'blossom' ? 0 : 0.5;
     const c = mood.tree;
     const l = 1 / Math.max(c.g, 1e-3);
@@ -152,9 +154,9 @@ export function createForest(renderer, shared, tex, quality, { avoid = [], sight
     if (z > -30 && d < 12) return null;
     if (!place.free(x, z, 4.3 + (1 - wood) * 7 + random() * 2.5)) return null;
     place.add(x, z);
-    const kind = speciesFor(t, d, random());
-    const scale = (kind === 'banyan' ? 0.85 : 0.75) + random() * 0.6;
-    return { x, z, y: h - 0.15, t, kind, variant: random() < 0.5 ? 0 : 1, scale, tall: 0.92 + random() * 0.2, yaw: random() * 6.283 };
+    const kind = speciesFor(t, d, random(), avoid.some(([ax, az]) => Math.hypot(x - ax, z - az) < 62));
+    const scale = (kind === 'banyan' ? 0.85 : kind === 'babul' ? 0.7 : 0.66) + random() * (kind === 'babul' ? 0.4 : 0.8);
+    return { x, z, y: h - 0.15, t, kind, variant: random() < 0.5 ? 0 : 1, scale, tall: 0.84 + random() * 0.36, yaw: random() * 6.283 };
   });
   const bushes = scatterPoints(quality.name === 'low' ? 1500 : 3200, random, (x, z) => {
     const h = heightAt(x, z);
@@ -174,7 +176,7 @@ export function createForest(renderer, shared, tex, quality, { avoid = [], sight
 
   const near = quality.near;
   const bark = barkTexture();
-  const barkMat = plantMaterial(shared, near, { map: bark, color: '#8c7d6d' });
+  const barkMat = plantMaterial(shared, near, { map: bark, color: '#a08f7c' });
   const palmBark = plantMaterial(shared, near, { map: bark, color: '#a89e90' });
   const all = [...trees, ...bushes];
   const defs = [];
@@ -223,7 +225,7 @@ export function createForest(renderer, shared, tex, quality, { avoid = [], sight
 
   /* ---------- Rocks ---------- */
 
-  const rocks = scatterPoints(1500, random, (x, z) => {
+  const rocks = scatterPoints(quality.small ? 1500 : 2300, random, (x, z) => {
     const h = heightAt(x, z);
     const d = Math.abs(x - riverX(z)) - halfWidth(z);
     const t = progressAt(z);
@@ -232,14 +234,14 @@ export function createForest(renderer, shared, tex, quality, { avoid = [], sight
     const coast = ss(t, 0.83, 0.9);
     const slope = slopeAt(x, z);
     const patch = ss(fbm2(x * 0.028 + 70, z * 0.028 - 12, 3), 0.12, 0.4);
-    const bank = Math.exp(-(d * d) / 5) * (0.35 + rapids);
+    const bank = Math.exp(-(d * d) / 3) * (0.6 + rapids);
     const chance = (d < -1.4 ? rapids * 0.25 : bank) + (d > 3 ? patch * 0.3 + (slope > 0.4 ? 0.5 : 0) + coast * 0.2 + 0.01 : 0);
     if (random() > chance) return null;
     // Leave the middle of the channel open for the boat.
     if (d < -1.4 && Math.abs(x - riverX(z)) < 4.5) return null;
     const r = random();
-    const scale = (r < 0.08 ? 1.5 + random() * 1.9 : r < 0.4 ? 0.55 + random() * 0.7 : 0.18 + random() * 0.34) * (d < 0 ? 0.8 : 1);
-    return { x, z, y: h - scale * (0.2 + slope * 0.4), t, scale, yaw: random() * 6.283, tilt: (random() - 0.5) * 0.35, roll: (random() - 0.5) * 0.35 };
+    const scale = (r < 0.05 ? 1.4 + random() * 1.5 : r < 0.25 ? 0.5 + random() * 0.6 : 0.09 + random() * 0.3) * (d < 0 ? 0.8 : 1);
+    return { x, z, y: h - scale * (0.2 + slope * 0.4), t, scale, yaw: random() * 6.283, tilt: (random() - 0.5) * 0.35, roll: (random() - 0.5) * 0.35, tall: 0.85 + random() * 0.6 };
   });
   rocks.forEach((it) => {
     moodAt(it.t, mood);
@@ -251,8 +253,8 @@ export function createForest(renderer, shared, tex, quality, { avoid = [], sight
   [1, 5, 9, 14].forEach((seed, k, seeds) => {
     const items = rocks.filter((_, i) => i % seeds.length === k);
     const hi = rockGeometry(seed, 3);
-    const lo = rockGeometry(seed, 1);
-    for (const [geometry, nearD, range] of [[hi, 0, 45], [lo, 45, 260]]) {
+    const lo = rockGeometry(seed, 2);
+    for (const [geometry, nearD, range] of [[hi, 0, 62], [lo, 62, 260]]) {
       const pool = createPool([{ geometry, material: rockMat, tinted: true }], items.map((it) => ({ ...it })), { near: nearD, range, capacity: 400 });
       pools.push(pool);
       group.add(...pool.meshes);

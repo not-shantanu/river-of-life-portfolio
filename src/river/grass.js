@@ -36,9 +36,15 @@ function ring(shared, { count, size, blades, scale, inner, seed }) {
   g.setIndex(index);
   const n = Math.ceil(Math.sqrt(count));
   const data = new Float32Array(n * n * 4);
+  // Shuffled, so drawing fewer thins the whole field evenly instead of cutting a corner off it.
+  const order = Array.from({ length: n * n }, (_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
   for (let k = 0; k < n * n; k++) {
-    data[k * 4] = ((k % n) + random()) * (size / n);
-    data[k * 4 + 1] = (Math.floor(k / n) + random()) * (size / n);
+    data[k * 4] = ((order[k] % n) + random()) * (size / n);
+    data[k * 4 + 1] = (Math.floor(order[k] / n) + random()) * (size / n);
     data[k * 4 + 2] = random();
     data[k * 4 + 3] = random();
   }
@@ -67,21 +73,30 @@ function ring(shared, { count, size, blades, scale, inner, seed }) {
       .replace(
         '#include <beginnormal_vertex>',
         `vec2 w = aTuft.xy + uSize * floor((uCenter - aTuft.xy) / uSize + 0.5);
-        float ground = landHeight(w);
-        float hx = landHeight(w + vec2(1.0, 0.0)) - landHeight(w - vec2(1.0, 0.0));
-        float hz = landHeight(w + vec2(0.0, 1.0)) - landHeight(w - vec2(0.0, 1.0));
-        vec4 T = turf(w, ground);
-        vec4 S = landShade(w);
-        vec2 wild = vec2(nz(w * 0.031 + 0.2).g, nz(w * 0.011 + 0.6).r);
+        // Tufts outside the picture stop here, before any of the map lookups below.
+        vec4 seen = projectionMatrix * viewMatrix * vec4(w.x, 1.0, w.y, 1.0);
+        bool off = seen.w < -1.5 || abs(seen.x) > seen.w * 1.06 + 2.5;
+        float ground = 0.0, hx = 0.0, hz = 0.0;
+        vec4 T = vec4(0.0), S = vec4(1.0, 0.0, 0.0, 0.0);
+        vec2 wild = vec2(0.0);
+        if (!off) {
+          ground = landHeight(w);
+          hx = landHeight(w + vec2(1.0, 0.0)) - landHeight(w - vec2(1.0, 0.0));
+          hz = landHeight(w + vec2(0.0, 1.0)) - landHeight(w - vec2(0.0, 1.0));
+          T = turf(w, ground);
+          S = landShade(w);
+          wild = vec2(nz(w * 0.031 + 0.2).g, nz(w * 0.011 + 0.6).r);
+        }
         float slope = length(vec2(hx, hz)) * 0.5;
-        float reed = smoothstep(0.62, 0.74, wild.y) * smoothstep(0.12, 0.3, ground) * (1.0 - smoothstep(0.75, 1.15, ground)) * smoothstep(80.0, 940.0, 1000.0 + w.y);
+        float reed = smoothstep(0.54, 0.8, wild.y + (aTuft.z - 0.5) * 0.12) * smoothstep(0.12, 0.3, ground) * (1.0 - smoothstep(0.75, 1.15, ground)) * smoothstep(80.0, 940.0, 1000.0 + w.y);
         float grow = max(smoothstep(0.35, 0.75, T.a), reed) * (1.0 - smoothstep(0.55, 0.8, slope)) * (1.0 - S.b) * (1.0 - S.g * 0.65);
         float edge = length(w - uCenter) / (uSize * 0.5);
         grow *= 1.0 - smoothstep(0.72, 0.98, edge + (aTuft.z - 0.5) * 0.3);
         float camD = distance(w, cameraPosition.xz);
         grow *= smoothstep(uInner - 6.0, uInner + 4.0, camD + aTuft.w * 5.0 + 1.0);
         float H = mix(0.16, 0.52, wild.x * wild.x) * (0.7 + 0.6 * aTuft.w) * mix(1.0, 1.25, step(1.5, uScale));
-        H = mix(H, 1.05 + aTuft.w * 0.75, reed) * smoothstep(0.0, 0.5, grow);
+        H = mix(H, 0.55 + wild.x * 0.95 + aTuft.w * 0.75, reed) * smoothstep(0.0, 0.5, grow);
+        if (H < 0.07) H = 0.0;
         vec3 objectNormal = normalize(vec3(-hx * 0.5 + aSide.y * 0.35, 1.0, -hz * 0.5 - aSide.x * 0.35));`,
       )
       .replace(
@@ -90,6 +105,7 @@ function ring(shared, { count, size, blades, scale, inner, seed }) {
         mat2 turn = mat2(cos(a), -sin(a), sin(a), cos(a));
         float y = position.y;
         float wide = mix(0.011, 0.017, reed) * uScale * (0.8 + 0.5 * aTuft.w) + camD * 0.00042;
+        wide *= smoothstep(0.0, 0.45, grow);
         vec2 root = turn * position.xz;
         vec2 across = turn * aSide.xy;
         vec2 fwd = vec2(-across.y, across.x);
@@ -99,9 +115,12 @@ function ring(shared, { count, size, blades, scale, inner, seed }) {
         vec2 bend = (fwd * sign(aSide.x + 0.001) * aSide.w * 0.45 + wind) * y * y * tall;
         vec3 transformed = vec3(w.x + root.x + bend.x, ground - 0.03 + tall * y * (1.0 - 0.18 * dot(bend, bend) / max(tall * tall, 0.01)), w.y + root.y + bend.y);
         transformed.xz += across * wide * step(0.01, H);
+        if (off || H < 0.01) transformed = vec3(0.0, -999.0, 0.0);
         vec3 tipC = mix(T.rgb * vec3(1.3, 1.22, 0.95), pal(2.0, w.y) * 1.25, smoothstep(0.45, 1.0, aTuft.w) * 0.6);
-        vec3 rootC = T.rgb * 0.62;
-        if (reed > 0.4) { tipC = mix(vec3(0.15, 0.19, 0.055), vec3(0.36, 0.3, 0.14), aTuft.w * aTuft.w); rootC = vec3(0.075, 0.1, 0.032); }
+        vec3 rootC = T.rgb * 0.78;
+        if (reed > 0.4) { tipC = mix(vec3(0.15, 0.19, 0.055), vec3(0.36, 0.3, 0.14), aTuft.w * aTuft.w); rootC = vec3(0.09, 0.115, 0.04);
+          // Kans grass: silver plumes that catch the sun along Deccan rivers after the rains.
+          if (aTuft.w > 0.62) tipC = mix(tipC, vec3(0.78, 0.73, 0.62), smoothstep(0.55, 1.0, y)); }
         vBlade = mix(rootC, tipC, y * (1.0 - 0.25 * step(1.5, uScale)));
         vTip = y;
         vShade = S.r;`,
@@ -134,6 +153,8 @@ export function createGrass(shared, density) {
   const near = ring(shared, { count: 52000 * density, size: 62, blades: 6, scale: 1, inner: 0, seed: 42 });
   const far = ring(shared, { count: 46000 * density, size: 170, blades: 5, scale: 2.6, inner: 40, seed: 43 });
   group.add(near, far);
+  const full = [near, far].map((m) => m.geometry.instanceCount);
+  group.userData.thin = (k) => [near, far].forEach((m, i) => (m.geometry.instanceCount = Math.round(full[i] * k)));
   group.userData.update = (x, z) => group.children.forEach((m) => m.userData.update(x, z));
   return group;
 }

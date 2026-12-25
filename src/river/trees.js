@@ -83,7 +83,7 @@ const textures = {};
 
 /** Painted leaf-cluster card for a species, cached. */
 export function leafTexture(kind) {
-  if (kind === 'bush') kind = 'leafy';
+  if (kind === 'bush' || kind === 'neem' || kind === 'babul') kind = 'leafy';
   if (textures[kind]) return textures[kind];
   // Drawn in 512 units on a 2x canvas so close-up canopies stay sharp.
   const size = 512;
@@ -140,14 +140,14 @@ export function leafTexture(kind) {
     // One frond, base at the bottom of the card: a rachis with long tapering leaflets.
     ctx.translate(0, size);
     ctx.scale(1, -1);
-    for (let i = 0; i < 70; i++) {
-      const t = 0.04 + (i / 70) * 0.94;
+    for (let i = 0; i < 52; i++) {
+      const t = 0.05 + (i / 52) * 0.93;
       const y = t * size;
       const len = Math.sin(Math.PI * Math.min(1, t * 1.08)) * size * 0.47 + 8;
       for (const sgn of [-1, 1]) {
         const l = 26 + random() * 16;
         // Leaflets angle outward and towards the frond tip.
-        leaf(ctx, size / 2, y, len, 6, -sgn * (1.05 + random() * 0.12), hsl(66 + random() * 18, 44 + random() * 15, l + 4), null);
+        leaf(ctx, size / 2, y, len * (0.86 + random() * 0.2), 4.4, -sgn * (0.92 + random() * 0.2), hsl(66 + random() * 18, 44 + random() * 15, l + 4), null);
       }
     }
     ctx.strokeStyle = hsl(55, 35, 40);
@@ -246,7 +246,7 @@ function tube(b, pts, radii, sides, shade = 1) {
     for (let j = 0; j < sides; j++) {
       const a = base + i * (sides + 1) + j;
       const c = a + sides + 1;
-      b.idx.push(a, c, a + 1, a + 1, c, c + 1);
+      b.idx.push(a, a + 1, c, a + 1, c + 1, c);
     }
   }
 }
@@ -264,6 +264,28 @@ const SPECS = {
     ],
     leaves: { per: 10, spread: 0.6, size: 1.2, flatten: 1.0 },
     gnarl: 0.12,
+  },
+  // Neem: taller and airier, sky showing between the boughs.
+  neem: {
+    trunk: { length: 4.3, radius: 0.27, segs: 9, sides: 9 },
+    levels: [
+      { children: 5, start: 0.45, angle: 0.55, length: 3.6, radius: 0.5, segs: 6, sides: 7, lift: 0.08 },
+      { children: 4, start: 0.35, angle: 0.8, length: 1.9, radius: 0.55, segs: 4, sides: 5, lift: 0.03 },
+      { children: 3, start: 0.4, angle: 1.0, length: 1.0, radius: 0.55, segs: 2, sides: 3, lift: -0.04 },
+    ],
+    leaves: { per: 7, spread: 0.55, size: 1.05, flatten: 0.9 },
+    gnarl: 0.16,
+  },
+  // Babul, the thorn tree of the plateau: thin, crooked, flat-topped, barely casting shade.
+  babul: {
+    trunk: { length: 2.1, radius: 0.2, segs: 7, sides: 8 },
+    levels: [
+      { children: 4, start: 0.4, angle: 0.95, length: 3.0, radius: 0.55, segs: 6, sides: 6, lift: 0.06 },
+      { children: 4, start: 0.4, angle: 0.95, length: 1.7, radius: 0.55, segs: 4, sides: 5, lift: 0.02 },
+      { children: 2, start: 0.4, angle: 1.0, length: 0.9, radius: 0.55, segs: 2, sides: 3, lift: 0.0 },
+    ],
+    leaves: { per: 6, spread: 0.5, size: 0.95, flatten: 2.6 },
+    gnarl: 0.24,
   },
   // Pink trumpet tree: upright, lighter crown.
   blossom: {
@@ -455,7 +477,7 @@ function palm(seed) {
     for (let i = 0; i < nut.index.count; i++) bark.idx.push(base + nut.index.getX(i));
   }
 
-  const count = 20;
+  const count = 30;
   const d = new THREE.Vector3();
   const s = new THREE.Vector3();
   const p = new THREE.Vector3();
@@ -468,16 +490,16 @@ function palm(seed) {
     // Young fronds stand up from the crown; older ones arch out and hang with their tips down.
     const el = f % 4 === 0 ? 0.85 + random() * 0.2 : 0.1 + random() * 0.45;
     const L = 3.8 + random() * 1.4;
-    const droop = f % 4 === 0 ? 0.2 : 0.45 + random() * 0.25;
+    const droop = f % 4 === 0 ? 0.24 : 0.6 + random() * 0.4;
     d.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el));
     p.copy(top);
     const base = fronds.pos.length / 3;
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
       s.crossVectors(d, UP).normalize();
-      const w = 0.95 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.1 + 0.04)), 0.7) + 0.05;
+      const w = 0.78 * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.1 + 0.04)), 0.7) + 0.05;
       n.crossVectors(s, d).normalize().lerp(UP, 0.4).normalize();
-      const fold = w * 0.2;
+      const fold = w * 0.34;
       const shade = 0.6 + 0.4 * t;
       fronds.vertex(v.copy(p).addScaledVector(s, -w * 0.5).addScaledVector(down, fold), n, 0, t, shade);
       fronds.vertex(p, n, 0.5, t, shade);
@@ -516,7 +538,7 @@ function bush(seed) {
   return { bark, leaves, barkProxy: bark, leavesProxy: leafCards(points.filter((_, i) => i % 2 === 0), { ...spec, size: 1.2 }, rng(seed + 1)) };
 }
 
-export const TREE_KINDS = ['leafy', 'blossom', 'gulmohar', 'palm', 'banyan', 'ashoka', 'bush'];
+export const TREE_KINDS = ['leafy', 'neem', 'babul', 'blossom', 'gulmohar', 'palm', 'banyan', 'ashoka', 'bush'];
 
 /** Bark and leaf geometry for one tree of a species; different seeds give different trees. */
 export function buildTree(kind, seed) {

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { fbm2 } from '../lib/jsnoise.js';
 import { CHAPTERS, MOODS } from './story.js';
+import { toHalf } from '../core/net.js';
 
 export const LEN = 1000;
 export const BOUNDS = { x0: -170, x1: 170, z0: 70, z1: -1060 };
@@ -99,7 +100,7 @@ export function slopeAt(x, z) {
 }
 
 export const heightTexture = (() => {
-  const tex = new THREE.DataTexture(heights, NX, NZ, THREE.RedFormat, THREE.FloatType);
+  const tex = new THREE.DataTexture(toHalf(heights), NX, NZ, THREE.RedFormat, THREE.HalfFloatType);
   tex.minFilter = tex.magFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
   return tex;
@@ -237,7 +238,7 @@ export const paletteTexture = (() => {
       data[k + 3] = 1;
     });
   }
-  const tex = new THREE.DataTexture(data, W, PALETTE_ROWS.length, THREE.RGBAFormat, THREE.FloatType);
+  const tex = new THREE.DataTexture(toHalf(data), W, PALETTE_ROWS.length, THREE.RGBAFormat, THREE.HalfFloatType);
   tex.minFilter = tex.magFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
   return tex;

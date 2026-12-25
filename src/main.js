@@ -31,11 +31,21 @@ let renderer = null;
 try {
   renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: false, powerPreference: 'high-performance' });
 } catch {
-  // No 3D here: the whole story is still readable.
-  body.classList.add('no-gl');
-  $('[data-about]').inert = false;
+  readOnly();
 }
-if (renderer) start(renderer);
+if (renderer)
+  start(renderer).catch((e) => {
+    console.error(e);
+    readOnly();
+  });
+
+/** No 3D here, or it could not start: the whole story is still readable as a page. */
+function readOnly() {
+  body.classList.add('no-gl');
+  body.classList.remove('is-loading');
+  $('[data-about]').inert = false;
+  $('[data-ui]').inert = true;
+}
 
 async function start(renderer) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -48,14 +58,16 @@ async function start(renderer) {
   let width = 1;
   let height = 1;
 
-  const labels = createLabels($('#labels'));
+  const labels = createLabels($('[data-labels]'));
   const compositor = createCompositor();
   const scroll = createRiverScroll();
   const audio = createAudio();
 
   let mode = 'river'; // 'river' | 'world'
   let entered = false;
-  let fade = 0;
+  const portal = { v: 0 };
+  let opening3 = null;
+  let paused = calm;
   let study = null;
   let bloomWorld = null;
   const pointer = new THREE.Vector2();
@@ -99,10 +111,17 @@ async function start(renderer) {
       b.setSize(width, height, dpr);
       s.resize(width, height);
       s.update(0, 0, 0, still, false);
-      await renderer.compileAsync(s.scene, s.camera);
+      renderer.setRenderTarget(hub.pipe.frame);
+      const ready = renderer.compileAsync(s.scene, s.camera);
+      renderer.setRenderTarget(null);
+      await ready;
       study = s;
       bloomWorld = b;
-    })());
+    })().catch((e) => {
+      // Let the next press try again.
+      studyReady = null;
+      throw e;
+    }));
 
   /* ---------- About ---------- */
 
@@ -113,6 +132,11 @@ async function start(renderer) {
     if (on) opener = document.activeElement;
     about.classList.toggle('open', on);
     about.inert = !on;
+    // While the panel is open nothing behind it can be reached or read.
+    $('[data-ui]').inert = on || mode === 'world';
+    $('[data-labels]').inert = on;
+    if (mode === 'world') sheet.inert = on;
+    body.classList.toggle('reading', on);
     scroll.locked = on || !entered || mode !== 'river';
     if (on) $('[data-close-about]').focus({ preventScroll: true });
     else opener?.focus({ preventScroll: true });
@@ -136,41 +160,47 @@ async function start(renderer) {
     if (!entered || entering || mode !== 'river' || !ch?.enterable || aboutOpen()) return;
     entering = true;
     enterBtn.textContent = study ? 'Step inside' : 'Opening the door';
-    await loadStudy();
+    try {
+      await loadStudy();
+      await study.prepare(ch);
+    } catch {
+      enterBtn.textContent = 'Could not load. Try again';
+      return;
+    } finally {
+      entering = false;
+    }
     enterBtn.textContent = 'Step inside';
-    entering = false;
     mode = 'world';
     scroll.locked = true;
+    $('[data-ui]').inert = true;
     body.classList.add('in-world');
     sheetBody.replaceChildren(sheetFor(ch));
     sheet.scrollTop = 0;
-    study.playIntro(ch);
-    const v = { v: fade };
-    gsap.to(v, { v: 1, duration: calm ? 0.4 : 1.9, ease: 'power2.inOut', onUpdate: () => (fade = v.v) });
-    gsap.delayedCall(calm ? 0.2 : 1.1, () => {
-      if (mode !== 'world') return;
+    study.playIntro(ch, paused);
+    gsap.killTweensOf(portal);
+    gsap.to(portal, { v: 1, duration: paused ? 0.5 : 1.9, ease: 'power2.inOut' });
+    opening3 = gsap.delayedCall(paused ? 0.3 : 1.1, () => {
       sheet.classList.add('open');
       sheet.inert = false;
-      sheet.setAttribute('aria-hidden', 'false');
       $('[data-leave]').focus({ preventScroll: true });
     });
   }
 
   function leaveWorld(then) {
     if (mode !== 'world') return then?.();
+    // Leaving early must also cancel the sheet that was about to slide in.
+    opening3?.kill();
     sheet.classList.remove('open');
     sheet.inert = true;
-    sheet.setAttribute('aria-hidden', 'true');
-    const v = { v: fade };
-    gsap.killTweensOf(v);
-    gsap.to(v, {
+    gsap.killTweensOf(portal);
+    gsap.to(portal, {
       v: 0,
-      duration: calm ? 0.4 : 1.4,
+      duration: paused ? 0.4 : 1.4,
       ease: 'power2.inOut',
-      onUpdate: () => (fade = v.v),
       onComplete() {
         mode = 'river';
-        scroll.locked = !entered;
+        scroll.locked = !entered || aboutOpen();
+        $('[data-ui]').inert = aboutOpen();
         body.classList.remove('in-world');
         body.style.cursor = '';
         enterBtn.focus({ preventScroll: true });
@@ -180,7 +210,11 @@ async function start(renderer) {
   }
   enterBtn.addEventListener('click', () => enterWorld(hub.activeChapter));
   $('[data-leave]').addEventListener('click', () => leaveWorld());
-  $('#gl').addEventListener('click', () => mode === 'world' && fade > 0.9 && study.click());
+  $('#gl').addEventListener('click', (e) => {
+    if (mode !== 'world' || portal.v < 0.9) return;
+    study.click(still.set((e.clientX / width) * 2 - 1, 1 - (e.clientY / height) * 2));
+    still.set(0, 0);
+  });
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (aboutOpen()) setAbout(false);
@@ -223,84 +257,127 @@ async function start(renderer) {
   });
 
   const soundBtn = $('[data-sound]');
-  const setSound = (on) => {
-    const now = audio.toggle(on);
-    soundBtn.textContent = now ? 'Sound on' : 'Sound off';
-    soundBtn.setAttribute('aria-pressed', String(!!now));
+  const setSound = (on) => soundBtn.setAttribute('aria-pressed', String(!!audio.toggle(on)));
+
+  /* Stops water, wind, birds and boat. Scrolling still moves you, because you asked it to. */
+  const pauseBtn = $('[data-pause]');
+  const setPaused = (on) => {
+    paused = on;
+    pauseBtn.setAttribute('aria-pressed', String(on));
+    compositor.uniforms.uCalm.value = on ? 1 : 0;
   };
+  pauseBtn.addEventListener('click', () => setPaused(!paused));
+  setPaused(paused);
   soundBtn.addEventListener('click', () => setSound(!audio.enabled));
 
   /* ---------- Resolution follows the frame rate ---------- */
 
-  const perf = { wait: 2.5, time: 0, frames: 0, flips: 0, dir: 0 };
+  const perf = { wait: 2.5, time: 0, frames: 0, fps: 0, last: 0, done: false, grass: 1 };
   function adapt(dt) {
-    if (perf.flips >= 3 || (perf.wait -= dt) > 0) return;
+    if (perf.done || document.hidden || (perf.wait -= dt) > 0) return;
     perf.time += dt;
     perf.frames++;
     if (perf.time < 1.6) return;
     const fps = perf.frames / perf.time;
     perf.time = perf.frames = 0;
-    let next = dpr;
-    if (fps < 45) next = Math.max(Math.min(0.7, maxDpr), dpr * (fps < 28 ? 0.72 : 0.86));
-    else if (fps > 57) next = Math.min(maxDpr, dpr * 1.12);
-    if (Math.abs(next - dpr) < 0.02) return;
-    const dir = Math.sign(next - dpr);
-    if (perf.dir && dir !== perf.dir) perf.flips++;
-    perf.dir = dir;
-    dpr = next;
+    // The last cut bought nothing, so pixels were not the problem (a battery saver, say). Undo it.
+    if (perf.last < 0 && fps < perf.fps * 1.06) {
+      dpr = Math.min(maxDpr, dpr / 0.84);
+      perf.done = true;
+      resize();
+      return;
+    }
+    perf.fps = fps;
+    if (fps >= 45) {
+      perf.last = 0;
+      if (fps > 57 && dpr < maxDpr - 0.02 && perf.grass === 1) {
+        dpr = Math.min(maxDpr, dpr * 1.1);
+        perf.wait = 1.5;
+        resize();
+      }
+      return;
+    }
+    if (dpr <= Math.min(1, maxDpr) + 0.02 && perf.grass > 0.4) {
+      // Thin the grass before the picture goes soft.
+      perf.grass -= 0.3;
+      perf.last = 0;
+      hub.thinGrass(perf.grass);
+    } else if (dpr > 0.7) {
+      dpr = Math.max(0.7, dpr * 0.84);
+      perf.last = -1;
+      resize();
+    } else perf.done = true;
     perf.wait = 0.6;
-    resize();
   }
 
   /* ---------- Frame ---------- */
 
   let last = performance.now();
+  let clock = 40;
   function draw(t, dt) {
     const inWorld = mode === 'world';
     const u = compositor.uniforms;
     if (!inWorld) scroll.update(dt);
     // Once the room fills the screen the river behind it is not drawn at all.
-    if (!inWorld || fade < 0.995) {
-      hub.update(t, dt, scroll.p, calm ? still : pointer);
+    if (!inWorld || portal.v < 0.995) {
+      hub.update(t, dt, scroll.p, paused ? still : pointer);
       u.tA.value = hub.render();
       u.uExposureA.value = hub.exposure;
       u.tBloom.value = hub.pipe.bloom.texture;
       u.tRays.value = hub.pipe.rays.texture;
     }
     if (inWorld) {
-      study.update(t, dt, 1, pointer, fade > 0.9 && !aboutOpen());
+      study.update(t, dt, 1, pointer, portal.v > 0.9 && !aboutOpen());
       u.tB.value = bloomWorld.render(study.scene, study.camera);
     }
-    u.uProgress.value = inWorld ? fade : 0;
+    u.uProgress.value = inWorld ? portal.v : 0;
     u.uTime.value = t;
     compositor.render(renderer);
-    if (inWorld && study) labels.update(study.camera, width, height, 'study', fade > 0.9 && !aboutOpen());
+    if (inWorld && study) labels.update(study.camera, width, height, 'study', portal.v > 0.9 && !aboutOpen());
     else labels.update(hub.camera, width, height, 'hub', false);
 
     if (!inWorld) {
-      const past = scroll.p > 0.035;
+      const past = scroll.p > stopFor(CHAPTERS[0]) * 0.65;
       opening.style.opacity = entered && !past ? 1 : 0;
       showChapter(entered && past ? hub.activeChapter : null);
       river.progress(scroll.p, hub.activeChapter);
       audio.setWorld(Math.min(3, Math.floor(scroll.p * 4)));
     }
-    audio.setEnergy(Math.abs(scroll.vel) + (inWorld ? 0.2 : 0));
+    audio.setEnergy(Math.abs(scroll.vel), inWorld);
   }
   function frame(now) {
     requestAnimationFrame(frame);
+    if (lost) return;
     const dt = Math.min((now - last) / 1000, 0.05);
+    // Before drawing: a resize clears the canvas, and must never be what the visitor sees.
+    adapt((now - last) / 1000);
     last = now;
-    draw(now / 1000, dt);
-    adapt(dt);
+    if (!paused) clock += dt;
+    draw(clock, dt);
   }
+
+  // A phone that takes the graphics memory back leaves a dead canvas. Say so and offer the way out.
+  let lost = false;
+  $('#gl').addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    lost = true;
+    const note = $('[data-loader]');
+    gsap.killTweensOf(note);
+    gsap.set(note, { autoAlpha: 1 });
+    loadText.textContent = 'The river paused to save memory.';
+    const b = $('[data-begin=sound]');
+    b.textContent = 'Start it again';
+    b.onclick = () => location.reload();
+    $('[data-begin=quiet]').hidden = true;
+  });
 
   /* ---------- Boot ---------- */
 
   hub.lift = 1;
   hub.update(0, 0, 0, still);
   await step('Letting the water in', 0.85);
-  await renderer.compileAsync(hub.scene, hub.camera);
-  draw(0, 0);
+  await hub.compile();
+  draw(clock, 0);
   await step('The river is ready', 1);
   $('[data-loader]').classList.add('ready');
   if (import.meta.env.DEV) window.__river = { gsap, scroll, hub, enterWorld, leaveWorld, draw, renderer, quality, loadStudy, get study() { return study; }, set entered(v) { entered = v; } };
@@ -309,7 +386,7 @@ async function start(renderer) {
     last = now;
     frame(now);
   });
-  hub.sky.sharpen();
+  hub.sky.sharpen().catch(() => {});
 
   $$('[data-begin]').forEach((b) =>
     b.addEventListener('click', () => {
@@ -319,13 +396,13 @@ async function start(renderer) {
       gsap.to('[data-loader]', { autoAlpha: 0, duration: 1, ease: 'power2.inOut' });
       const target = CHAPTERS.find((c) => `#${c.id}` === location.hash);
       const v = { v: 1 };
-      gsap.to(v, { v: 0, duration: calm ? 0.01 : 4.2, delay: 0.3, ease: 'power2.inOut', onUpdate: () => (hub.lift = v.v) });
-      gsap.delayedCall(calm ? 0.1 : 3.2, () => {
+      gsap.to(v, { v: 0, duration: calm ? 0.01 : 5.4, delay: 0.2, ease: 'sine.inOut', onUpdate: () => (hub.lift = v.v) });
+      gsap.delayedCall(calm ? 0.1 : 4.3, () => {
         body.classList.remove('is-loading');
         entered = true;
         scroll.locked = aboutOpen();
         if (target) scroll.goTo(stopFor(target), calm ? 0.01 : 4);
-        setTimeout(loadStudy, 3500);
+        setTimeout(() => loadStudy().catch(() => {}), 3500);
       });
     }),
   );

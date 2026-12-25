@@ -7,8 +7,14 @@ const el = (tag, props = {}, ...kids) => {
   return n;
 };
 
-/** Where to stop so a chapter's landmark is well framed rather than already passing by. */
-export const stopFor = (ch) => Math.max(0, ch.t - (ch.id === 'ocean' ? 0 : 0.022));
+// How far before each landmark to stop, so all of it is in the picture. Tall, narrow screens see less
+// to the sides and need to hang back further.
+const LEAD = { childhood: [0.028, 0.06], pune: [0.03, 0.061], mumbai: [0.03, 0.07], hyderabad: [0.034, 0.113], ocean: [0, 0] };
+export const stopFor = (ch) => {
+  const [wide, tall] = LEAD[ch.id];
+  const a = window.innerWidth / window.innerHeight;
+  return Math.max(0, ch.t - (tall + (wide - tall) * Math.min(Math.max((a - 0.5) / 0.9, 0), 1)));
+};
 
 /* ---------- The river as a line ---------- */
 
@@ -30,6 +36,7 @@ export function drawRiver() {
   const load = document.querySelector('[data-load-line]');
   nav.querySelector('[data-river-line]').setAttribute('d', pathTo(1));
   load.setAttribute('d', pathTo(1));
+  document.querySelector('[data-load-bed]').setAttribute('d', pathTo(1));
   load.style.cssText = 'stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .8s ease-out';
   const buttons = new Map();
   let box = { width: 1, height: 1 };
@@ -38,6 +45,10 @@ export function drawRiver() {
     loading: (v) => (load.style.strokeDashoffset = String(1 - v)),
     layout: () => {
       box = { width: svg.clientWidth, height: svg.clientHeight };
+      buttons.forEach((b, ch) => {
+        b.parentElement.style.left = `${stopFor(ch) * 100}%`;
+        b.parentElement.style.setProperty('--y', `${(lineY(stopFor(ch)) / 60) * box.height}px`);
+      });
       at = -1;
     },
     stops(onGo) {
@@ -45,7 +56,9 @@ export function drawRiver() {
         const b = el('button', { textContent: ch.short ?? ch.title, onclick: () => onGo(ch) });
         b.setAttribute('aria-label', ch.title);
         const li = el('li', {}, b);
-        li.style.left = `${ch.t * 100}%`;
+        const at = stopFor(ch);
+        li.style.left = `${at * 100}%`;
+        li.style.setProperty('--y', `${(lineY(at) / 60) * 34}px`);
         list.append(li);
         buttons.set(ch, b);
       }
@@ -62,42 +75,42 @@ export function drawRiver() {
 
 /* ---------- Words ---------- */
 
-function role({ title, org, years, note, highlights }) {
-  const n = el('div', { className: 'role' }, el('h3', { textContent: `${title}, ${org}` }), el('div', { className: 'when', textContent: years.replace('—', 'to') }));
+function role({ title, org, years, note, highlights }, level = 'h3') {
+  const dates = years.replace('—', 'to');
+  const n = el('div', { className: 'role' }, el(level, { textContent: org }), el('div', { className: 'when', textContent: `${title}, ${dates}` }));
   if (note) n.append(el('p', { textContent: note }));
   if (highlights) n.append(el('ul', {}, ...highlights.map((h) => el('li', { textContent: h }))));
   return n;
 }
 
-const study = ({ school, degree, years }) => role({ title: degree.replace(' — ', ', '), org: school, years });
-const rolesIn = (place) => PROFILE.experience.filter((e) => e.place === place && e.org !== 'Netnimbus Technologies').map(role);
+const study = ({ school, degree, years }) => ({ title: degree.replace(' — ', ', '), org: school, years });
+const rolesIn = (place) => PROFILE.experience.filter((e) => e.place === place && e.org !== 'Netnimbus Technologies');
 const studiesIn = (place) => PROFILE.education.filter((e) => e.place === place).map(study);
+const entries = (city, level) => [...rolesIn(city), ...studiesIn(city)].map((e) => role(e, level));
 
 export function sheetFor(ch) {
   const f = document.createDocumentFragment();
   const native = el('p', { className: 'native', textContent: ch.native });
   native.lang = 'mr';
-  f.append(el('h2', { textContent: ch.title }), native, el('p', { className: 'intro', textContent: ch.line }), ...rolesIn(ch.city), ...studiesIn(ch.city));
+  f.append(el('h2', { textContent: ch.title }), native, el('p', { className: 'lived', textContent: ch.when }), ...entries(ch.city, 'h3'));
   return f;
 }
 
 export function fillAbout(root) {
-  for (const ch of [...CHAPTERS].reverse()) {
-    if (ch.id === 'ocean') continue;
-    root.append(el('h4', { textContent: ch.title }), ...rolesIn(ch.city), ...studiesIn(ch.city));
-  }
-  root.prepend(
-    el('h4', { textContent: 'Things I ship myself' }),
-    ...PROFILE.projects.map((p) => el('div', { className: 'role' }, el('h3', {}, el('a', { href: p.url, target: '_blank', rel: 'noopener', textContent: p.name })), el('p', { textContent: p.note }))),
+  root.replaceChildren();
+  for (const ch of [...CHAPTERS].reverse()) if (ch.city) root.append(el('h3', { textContent: ch.title }), ...entries(ch.city, 'h4'));
+  root.append(
+    el('h3', { textContent: 'Things I build and ship myself' }),
+    ...PROFILE.projects.map((p) => el('div', { className: 'role' }, el('h4', {}, el('a', { href: p.url, target: '_blank', rel: 'noopener', textContent: p.name })), el('p', { textContent: p.note }))),
   );
 }
 
 export function fillProducts(root) {
   const short = {
-    SearchQuik: 'Find files on Windows by what is inside them',
+    SearchQuik: 'Find files by what is inside them',
     Gridport: 'Bring CSV data into Figma',
-    'Reapply.today': 'Personal job emails and ATS résumés',
-    Netnimbus: 'AI data licensing',
+    'Reapply.today': 'Job emails and résumés that get read',
+    Netnimbus: 'My company: data licensing for AI',
   };
   root.append(...PROFILE.projects.map((p) => el('li', {}, el('a', { href: p.url, target: '_blank', rel: 'noopener' }, el('b', { textContent: p.name }), el('span', { textContent: short[p.name] ?? '' })))));
 }

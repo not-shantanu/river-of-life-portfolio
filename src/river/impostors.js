@@ -10,20 +10,36 @@ export const VIEWS = 8;
  */
 export function bakeImpostors(renderer, trees, cell) {
   const rows = trees.length;
-  const make = (srgb) => {
-    const t = new THREE.WebGLRenderTarget(cell * VIEWS, cell * rows, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const make = () => {
+    const t = new THREE.WebGLRenderTarget(cell * VIEWS, cell * rows, { depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter });
     t.texture.colorSpace = THREE.NoColorSpace;
     t.texture.anisotropy = 4;
+    t.texture.generateMipmaps = false;
     return t;
   };
   const color = make();
   const normal = make();
+  // Each view is drawn into one small antialiased target and copied across. Antialiasing the whole
+  // atlas would hold hundreds of megabytes that phones do not have.
+  const stamp = new THREE.WebGLRenderTarget(cell, cell, { samples: 4 });
+  const quad = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.ShaderMaterial({
+      uniforms: { t: { value: stamp.texture } },
+      depthTest: false,
+      depthWrite: false,
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main() { gl_FragColor = texture2D(t, vUv); }',
+    }),
+  );
+  quad.frustumCulled = false;
+  const quadScene = new THREE.Scene().add(quad);
   const scene = new THREE.Scene();
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 60);
-  const shader = (map, tint, mode) =>
+  const shader = (card, mode) =>
     new THREE.ShaderMaterial({
-      uniforms: { map: { value: map }, tint: { value: tint } },
-      defines: { MODE: mode, ...(map ? { CARD: '' } : {}) },
+      uniforms: { map: { value: null }, tint: { value: new THREE.Color(1, 1, 1) } },
+      defines: { MODE: mode, ...(card ? { CARD: '' } : {}) },
       side: THREE.DoubleSide,
       vertexShader: 'attribute vec3 color; varying vec2 vUv; varying vec3 vN; varying vec3 vC; void main() { vUv = uv; vN = normal; vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: /* glsl */ `
@@ -36,10 +52,9 @@ export function bakeImpostors(renderer, trees, cell) {
           #endif
           c.rgb *= vC;
           // Square root keeps the dark greens from banding in eight bits.
-          gl_FragColor = MODE == 0 ? vec4(sqrt(c.rgb), 1.0) : vec4(normalize(vN) * 0.5 + 0.5, 1.0);
+          gl_FragColor = MODE == 0 ? vec4(sqrt(max(c.rgb, 0.0)), 1.0) : vec4(normalize(vN) * 0.5 + 0.5, 1.0);
         }`,
     });
-  const frames = [];
   const old = renderer.getClearColor(new THREE.Color());
   const oldA = renderer.getClearAlpha();
   const auto = renderer.autoClear;
@@ -51,40 +66,50 @@ export function bakeImpostors(renderer, trees, cell) {
     const r = Math.max(Math.abs(box.min.x), box.max.x, Math.abs(box.min.z), box.max.z, (box.max.y + 0.3) / 2) * 1.04;
     return { r, mean, geo, map, barkTint };
   });
-  for (const [target, mode] of [[color, 0], [normal, 1]]) {
-    renderer.setRenderTarget(target);
-    metas.forEach(({ r, geo, map, barkTint, mean }, row) => {
-      const leaf = new THREE.Mesh(geo.leaves, shader(map, new THREE.Color(1, 1, 1), mode));
-      const bark = new THREE.Mesh(geo.bark, shader(null, barkTint, mode));
-      scene.clear();
-      scene.add(leaf, bark);
-      cam.left = -r;
-      cam.right = r;
-      cam.top = 2 * r - 0.3;
-      cam.bottom = -0.3;
-      cam.updateProjectionMatrix();
-      for (let v = 0; v < VIEWS; v++) {
-        const a = (v / VIEWS) * Math.PI * 2;
-        cam.position.set(Math.sin(a) * 30, 0, Math.cos(a) * 30);
-        cam.lookAt(0, 0, 0);
-        target.viewport.set(v * cell, row * cell, cell, cell);
-        target.scissor.set(v * cell, row * cell, cell, cell);
-        target.scissorTest = true;
-        renderer.setRenderTarget(target);
-        // Empty texels carry the crown's own colour, so no dark or pale halo appears when minified.
-        renderer.setClearColor(mode ? new THREE.Color(0.5, 1, 0.5) : mean, 0);
-        renderer.clear();
-        renderer.render(scene, cam);
-      }
+  const leaf = new THREE.Mesh();
+  const bark = new THREE.Mesh();
+  scene.add(leaf, bark);
+
+  function bake() {
+    for (const [target, mode] of [[color, 0], [normal, 1]]) {
+      leaf.material = shader(true, mode);
+      bark.material = shader(false, mode);
+      metas.forEach(({ r, geo, map, barkTint, mean }, row) => {
+        leaf.geometry = geo.leaves;
+        bark.geometry = geo.bark;
+        leaf.material.uniforms.map.value = map;
+        bark.material.uniforms.tint.value.copy(barkTint);
+        cam.left = -r;
+        cam.right = r;
+        cam.top = 2 * r - 0.3;
+        cam.bottom = -0.3;
+        cam.updateProjectionMatrix();
+        for (let v = 0; v < VIEWS; v++) {
+          const a = (v / VIEWS) * Math.PI * 2;
+          cam.position.set(Math.sin(a) * 30, 0, Math.cos(a) * 30);
+          cam.lookAt(0, 0, 0);
+          // Empty texels carry the crown's own colour, so no dark or pale halo appears when minified.
+          renderer.setClearColor(mode ? new THREE.Color(0.5, 1, 0.5) : mean, 0);
+          renderer.setRenderTarget(stamp);
+          renderer.clear();
+          renderer.render(scene, cam);
+          target.viewport.set(v * cell, row * cell, cell, cell);
+          // Smaller versions are built once, with the very last copy.
+          target.texture.generateMipmaps = row === metas.length - 1 && v === VIEWS - 1;
+          renderer.setRenderTarget(target);
+          renderer.render(quadScene, cam);
+        }
+      });
       leaf.material.dispose();
       bark.material.dispose();
-    });
-    target.scissorTest = false;
-    target.viewport.set(0, 0, target.width, target.height);
+      target.viewport.set(0, 0, target.width, target.height);
+    }
+    stamp.dispose();
+    renderer.setRenderTarget(null);
+    renderer.setClearColor(old, oldA);
+    renderer.autoClear = auto;
   }
-  renderer.setRenderTarget(null);
-  renderer.setClearColor(old, oldA);
-  renderer.autoClear = auto;
+  bake();
   return { color: color.texture, normal: normal.texture, rows, radius: metas.map((m) => m.r) };
 }
 
@@ -120,7 +145,7 @@ export function createImpostors(shared, atlas, items, near) {
         float view = floor(mod((atan(to.x, to.y) - aLook.x) / 6.2831853 * ${VIEWS}.0 + 0.5, ${VIEWS}.0));
         vAt = vec2((view + position.x * 0.498 + 0.5) / ${VIEWS}.0, (aLook.y + 0.002 + position.y * 0.996) / uRows);
         vTint = aTint; vYaw = aLook.x; vUp = position.y;
-        vFade = smoothstep(aLook.w - 9.0, aLook.w, d);
+        vFade = smoothstep(aLook.w - 4.5, aLook.w, d);
         vec3 transformed = aPlace.xyz + vec3(right.x * position.x, 0.0, right.y * position.x) * aPlace.w;
         transformed.y += position.y * 2.0 * aPlace.w - 0.3 * aLook.z;
         if (vFade <= 0.0 || aPlace.z > cameraPosition.z + 6.0) transformed = vec3(0.0, -999.0, 0.0);`);
@@ -140,6 +165,9 @@ export function createImpostors(shared, atlas, items, near) {
         vec3 nt = texture2D(tNormal, vAt).rgb * 2.0 - 1.0;
         float cy = cos(vYaw), sy = sin(vYaw);
         vec3 nw = normalize(vec3(cy * nt.x + sy * nt.z, nt.y, -sy * nt.x + cy * nt.z));
+        // Break the smooth ball of the crown into clumps, so sun and shade fall unevenly across it.
+        vec3 lump = sin(vec3(vAt.x * 330.0, vAt.y * 410.0, (vAt.x + vAt.y) * 290.0) + vYaw * 7.0);
+        nw = normalize(nw + lump * 0.3);
         vec3 normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz);
         vec3 nonPerturbedNormal = normal;`)
       .replace('#include <aomap_fragment>', `
