@@ -93,7 +93,7 @@ async function start(renderer) {
   let studyReady = null;
   const loadStudy = () =>
     (studyReady ??= (async () => {
-      const [{ createStudy }, { createBloomPipe }] = await Promise.all([import('./worlds/study.js'), import('./core/bloomPipe.js')]);
+      const [{ createStudy }, { createBloomPipe }] = await Promise.all([import('./worlds/study.js'), import('./core/bloomPipe.js'), document.fonts.ready]);
       const s = createStudy(renderer, labels);
       const b = createBloomPipe(renderer);
       b.setSize(width, height, dpr);
