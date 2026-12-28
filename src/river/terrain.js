@@ -101,6 +101,11 @@ export function createTerrain(shared, tex) {
         }
         // Wet margin: darker and shinier where the river laps the bank.
         col *= mix(1.0, 0.36, wetness);
+        // Under water the bed is washed pale sand with darker stones here and there, as in a lagoon.
+        float drowned = 1.0 - smoothstep(-0.55, -0.04, vW.y + (macro.b - 0.5) * 0.3);
+        vec3 sand = vec3(0.66, 0.6, 0.47) * (0.72 + 0.5 * nz(vW.xz * 0.31).g) * (0.86 + 0.28 * nz(vW.xz * 1.7).r);
+        sand = mix(sand, sand * vec3(0.4, 0.44, 0.4), smoothstep(0.63, 0.72, nz(vW.xz * 0.21 + 0.3).b) * 0.7);
+        col = mix(col, sand, drowned * (1.0 - rocky * 0.5));
         gRough = mix(0.96, 0.66, wetness * (1.0 - smoothstep(-0.05, 0.3, -vW.y)));
         gShade = S.r;
         vec4 diffuseColor = vec4(col, opacity);`,

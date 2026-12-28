@@ -152,8 +152,16 @@ export function createWater(shared, tex, pipe, quality) {
         if (rd < dist) { ruv = suv; rd = sceneD; }
         float path = offMap ? 60.0 : max(rd - dist, 0.0);
         vec3 T = exp(-uExt * min(path, 80.0) * mix(0.45, 1.15, smoothstep(0.2, 0.9, bed)));
+        // Caustics: the net of light that ripples focus on a shallow bed.
+        vec3 floorAt = P + ray * path;
+        vec2 cq = floorAt.xz * 0.34;
+        float ca = textureLod(uNoise, cq * 0.62 + uTime * vec2(0.016, 0.011), 0.0).r;
+        float cb = textureLod(uNoise, cq * 0.62 * mat2(0.8, -0.6, 0.6, 0.8) - uTime * vec2(0.01, 0.014), 0.0).g;
+        float net = pow(max(1.0 - abs(ca - cb) * 7.0, 0.0), 2.5);
+        float caustic = 0.82 + net * 1.25 * smoothstep(0.1, 0.7, bed);
+        caustic = mix(1.0, caustic, (1.0 - smoothstep(18.0, 75.0, dist)) * (offMap ? 0.0 : 1.0) * step(0.02, bed) * (1.0 - atBoat));
         vec3 light = uSkyAmbient + uSunColor * max(uSunDir.y, 0.0) * 0.318;
-        vec3 under = min(textureLod(tLand, ruv, 0.0).rgb, light * 0.45) * T + uScatter * light * 3.0 * (1.0 - T);
+        vec3 under = min(textureLod(tLand, ruv, 0.0).rgb, light * 0.75) * caustic * T + uScatter * light * 3.0 * (1.0 - T);
         // Sun coming through the back of a wave.
         float thru = pow(max(dot(-V, uSunDir), 0.0), 4.0) * max(dot(s, normalize(uSunDir.xz)), 0.0);
         under += uScatter * uSunColor * thru * 2.5;

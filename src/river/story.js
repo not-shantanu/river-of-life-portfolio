@@ -157,9 +157,10 @@ export const EXPOSURES = [
 ];
 
 export const WATERS = [
-  { ext: [0.95, 0.36, 0.42], scatter: [0.021, 0.041, 0.031] },
-  { ext: [0.95, 0.38, 0.46], scatter: [0.024, 0.044, 0.031] },
-  { ext: [0.95, 0.36, 0.4], scatter: [0.019, 0.044, 0.037] },
-  { ext: [0.95, 0.34, 0.38], scatter: [0.017, 0.045, 0.041] },
-  { ext: [0.8, 0.2, 0.17], scatter: [0.01, 0.045, 0.06] },
+  // Lagoon water: red goes first, green and blue carry far, so shallows are clear and depths turquoise.
+  { ext: [0.4, 0.075, 0.07], scatter: [0.006, 0.07, 0.072] },
+  { ext: [0.42, 0.075, 0.066], scatter: [0.006, 0.072, 0.076] },
+  { ext: [0.42, 0.072, 0.058], scatter: [0.005, 0.072, 0.082] },
+  { ext: [0.42, 0.07, 0.054], scatter: [0.005, 0.07, 0.085] },
+  { ext: [0.4, 0.075, 0.05], scatter: [0.004, 0.06, 0.088] },
 ];

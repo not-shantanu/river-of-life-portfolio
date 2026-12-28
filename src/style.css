@@ -70,16 +70,16 @@ h1:focus-visible { outline: none; box-shadow: none; }
 /* Shade only where words sit: two corners above, a band under the river line, and a pool behind each
    chapter that comes and goes with it. The sun and its path stay bright. */
 .ui::before { background: radial-gradient(420px 150px at 0 0, rgb(20 56 70 / 0.56), transparent), radial-gradient(620px 130px at 100% 0, rgb(20 56 70 / 0.54), transparent); }
-.ui::after { inset: auto 0 0; background: linear-gradient(0deg, rgb(18 52 62 / 0.6), rgb(18 52 62 / 0.4) 74px, transparent); height: 150px; }
+.ui::after { inset: auto 0 0; background: linear-gradient(0deg, rgb(2 80 96 / 0.6), rgb(2 80 96 / 0.4) 74px, transparent); height: 150px; }
 .opening::before, .chapter::before {
   content: '';
   position: absolute;
   z-index: -1;
   inset: -90px -34% -130px -160px;
-  background: radial-gradient(closest-side, rgb(18 50 58 / 0.48), rgb(18 50 58 / 0.38) 45%, transparent);
+  background: radial-gradient(closest-side, rgb(6 62 74 / 0.48), rgb(6 62 74 / 0.38) 45%, transparent);
   pointer-events: none;
 }
-.chapter.sea::before { inset: -110px -26% -150px -240px; background: radial-gradient(closest-side, rgb(18 54 68 / 0.68), rgb(18 54 68 / 0.56) 50%, rgb(18 54 68 / 0.2) 78%, transparent); }
+.chapter.sea::before { inset: -110px -26% -150px -240px; background: radial-gradient(closest-side, rgb(4 74 94 / 0.68), rgb(4 74 94 / 0.56) 50%, rgb(4 74 94 / 0.2) 78%, transparent); }
 .top, .opening, .chapter, .river-nav { text-shadow: 0 1px 2px rgb(10 22 22 / 0.7), 0 0 16px rgb(10 22 22 / 0.6); }
 .ui .go { text-shadow: none; }
 .is-loading .ui, .in-world .ui, .reading .ui { opacity: 0; visibility: hidden; }
@@ -253,8 +253,8 @@ h1:focus-visible { outline: none; box-shadow: none; }
   /* The dark sits close around the letters, so the water between them can stay bright. */
   .top, .opening, .chapter, .river-nav { text-shadow: 0 0 2px rgb(6 30 40 / 0.95), 0 1px 5px rgb(6 30 40 / 0.85), 0 0 16px rgb(6 30 40 / 0.75); }
   .here { width: 14px; height: 14px; margin: -7px; }
-  .opening::before, .chapter::before { inset: -70px -60px -40px; background: linear-gradient(transparent, rgb(8 44 58 / 0.36) 110px, rgb(8 44 58 / 0.42) 75%, transparent); }
-  .chapter.sea::before { inset: -64px -60px -40px; background: linear-gradient(transparent, rgb(8 44 62 / 0.5) 84px, rgb(8 44 62 / 0.5) 75%, transparent); }
+  .opening::before, .chapter::before { inset: -70px -60px -40px; background: linear-gradient(transparent, rgb(0 82 98 / 0.36) 110px, rgb(0 82 98 / 0.42) 75%, transparent); }
+  .chapter.sea::before { inset: -64px -60px -40px; background: linear-gradient(transparent, rgb(0 78 100 / 0.5) 84px, rgb(0 78 100 / 0.5) 75%, transparent); }
   .opening, .chapter { bottom: calc(var(--pad) + 92px + var(--sb)); }
   .opening p, .chapter-line { font-size: 18px; }
   .river-nav li button { font-size: 13px; padding-inline: 4px; min-width: 44px; }
