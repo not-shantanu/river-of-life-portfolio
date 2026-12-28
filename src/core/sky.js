@@ -125,7 +125,7 @@ export async function createSky(renderer, { small = false } = {}) {
           vec3 c = skyColor(d, 0.0);
           c = mix(c, horizonColor(d), 1.0 - smoothstep(-0.004, 0.012, d.y));
           float a = acos(clamp(dot(d, uSunDir), -1.0, 1.0));
-          c += uSunColor * uSunDisc * ((1.0 - smoothstep(0.0052, 0.0078, a)) * 7.0 + exp(-a * 55.0) * 0.32 + exp(-a * 11.0) * 0.05);
+          c += uSunColor * uSunDisc * ((1.0 - smoothstep(0.004, 0.0115, a)) * 5.0 + exp(-a * 38.0) * 0.45 + exp(-a * 8.0) * 0.085);
           gl_FragColor = vec4(c, 1.0);
         }`,
     }),

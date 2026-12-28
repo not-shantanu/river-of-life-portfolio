@@ -68,7 +68,7 @@ export function createWater(shared, tex, pipe, quality) {
         vec2 id = floor(p / cell);
         vec3 h = hash3(mod(id, 4096.0) + size * 3.7);
         vec2 d = (p - (id + 0.15 + h.xy * 0.7) * cell) / foot;
-        float wink = sq(max(sin(uTime * (1.6 + h.z * 3.4) + h.x * 40.0), 0.0));
+        float wink = sq(max(sin(uTime * (0.8 + h.z * 1.7) + h.x * 40.0), 0.0));
         d.x *= 0.6;
         float power = 0.05 + sq(sq(h.x));
         return exp(-dot(d, d) * mix(2.2, 0.5, sq(h.y * h.x))) * wink * power * step(h.z, chance * crowd * 1.15);
@@ -217,7 +217,7 @@ export function createWater(shared, tex, pipe, quality) {
         vec2 foot = max(vec2(abs(dFdx(P.x)), abs(dFdy(P.z))), vec2(1e-4));
         float oct = log2(foot.x * 9.0), o0 = floor(oct), of = oct - o0;
         float tw = mix(glints(P.xz, exp2(o0), foot, wide), glints(P.xz, exp2(o0 + 1.0), foot, wide), of);
-        col += uSunColor * tw * FH * 130.0 * (1.0 - smoothstep(90.0, 260.0, dist));
+        col += uSunColor * tw * FH * 70.0 * (1.0 - smoothstep(90.0, 260.0, dist));
 
         /* Foam where water meets anything solid, streaks in the fast stretch, surf on the beach. */
         float touch = min(max(sceneD - dist, 0.0) * max(-ray.y, 0.12) * 1.4, max(bed, 0.0) + 0.02);

@@ -51,30 +51,46 @@ const fragmentShader = /* glsl */ `
     return clamp(toSRGB * color, 0.0, 1.0);
   }
 
+  uniform vec4 uMood;   // saturation, contrast, lifted shade, glow
+  uniform vec3 uShade;  // colour the shade leans to
+  uniform float uAiry;
+  uniform vec3 uWarm;
+  uniform vec3 uGlow;   // colour of the glow
   vec3 grade(vec3 c) {
     vec3 col = agx(c * uExposureA);
     float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-    col = mix(vec3(l), col, 1.34);
-    // Gentle contrast and a little warmth in the lights, cool in the shade.
-    col = mix(col, col * col * (3.0 - 2.0 * col), 0.48);
-    col *= mix(vec3(0.97, 0.99, 1.04), vec3(1.02, 1.0, 0.985), smoothstep(0.1, 0.7, l));
-    // Sunlit cloud, plaster and foam reach a clean white instead of cream.
-    col += (1.0 - col) * smoothstep(0.5, 0.95, l) * 0.27;
+    // Leaf green is what shouts first on a screen: ease it towards sage. Sky blue gets a little of the same.
+    float leaf = clamp((col.g - max(col.r * 0.92, col.b)) * 5.0, 0.0, 1.0);
+    float sky = clamp((col.b - col.r) * 2.2, 0.0, 1.0);
+    col = mix(vec3(l), col, uMood.x * (1.0 - 0.3 * leaf - 0.16 * sky));
+    col = mix(col, vec3(l) * vec3(0.98, 1.02, 0.92), leaf * 0.12);
+    col = mix(col, col * col * (3.0 - 2.0 * col), uMood.y);
+    // Open the middle tones: airy rather than dim, with the whites left where they were.
+    col = pow(max(col, vec3(0.0)), vec3(uAiry));
+    col = col * (1.0 - uShade * uMood.z) + uShade * uMood.z;
+    col *= mix(vec3(1.0), uWarm, smoothstep(0.12, 0.8, l));
     return clamp(col, 0.0, 1.0);
   }
   vec3 river(vec2 uv) {
     vec3 c = texture2D(tA, uv).rgb;
-    c = mix(c, texture2D(tBloom, uv).rgb, 0.085);
+    vec3 soft = texture2D(tBloom, uv).rgb;
+    c = mix(c, soft, 0.1);
     c += texture2D(tRays, uv).rgb * 0.068;
-    return grade(c);
+    vec3 col = grade(c);
+    // Glow: the blurred picture laid over the sharp one like breath on a lens, strongest where it is bright.
+    vec3 g = grade(soft);
+    float b = smoothstep(0.3, 0.9, dot(g, vec3(0.2126, 0.7152, 0.0722)));
+    return 1.0 - (1.0 - col) * (1.0 - g * uGlow * b * uMood.w);
   }
 
   // The study goes through the same film look as the river, so stepping inside never shifts colour.
   vec3 room(vec2 uv) {
     vec3 c = agx(texture2D(tB, uv).rgb * vec3(1.8, 1.77, 1.72));
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    c = mix(vec3(l), c, 1.16);
-    return clamp(mix(c, c * c * (3.0 - 2.0 * c), 0.46), 0.0, 1.0);
+    c = mix(vec3(l), c, 1.06);
+    c = mix(c, c * c * (3.0 - 2.0 * c), 0.2);
+    c = pow(max(c, vec3(0.0)), vec3(0.92)) * mix(vec3(1.0), vec3(1.03, 1.0, 0.95), smoothstep(0.12, 0.8, l));
+    return clamp(c, 0.0, 1.0);
   }
 
   void main() {
@@ -115,8 +131,8 @@ const fragmentShader = /* glsl */ `
       col += vec3(1.0, 0.92, 0.78) * (exp(-abs(d) * 90.0) * 0.5 + exp(-abs(d) * 14.0) * 0.12) * rimOn;
     }
 
-    col = mix(col, vec3(0.86, 0.9, 0.92), uMist);
-    col *= 1.0 - 0.16 * smoothstep(0.45, 1.1, length(c * vec2(1.05, 0.95)));
+    col = mix(col, vec3(0.93, 0.9, 0.85), uMist);
+    col *= 1.0 - 0.07 * smoothstep(0.45, 1.1, length(c * vec2(1.05, 0.95)));
     // Dither in display space: invisible, but it keeps the sky gradient from banding.
     col += (hash(uv * uRes + fract(uTime) * 100.0) - 0.5) / 255.0 * sqrt(max(col, 0.02));
     gl_FragColor = vec4(col, 1.0);
@@ -135,6 +151,11 @@ export function createCompositor() {
     tBloom: { value: null },
     tRays: { value: null },
     uCalm: { value: 0 },
+    uMood: { value: new THREE.Vector4(1.22, 0.13, 1, 0.5) },
+    uShade: { value: new THREE.Vector3(0.011, 0.012, 0.019) },
+    uAiry: { value: 0.82 },
+    uWarm: { value: new THREE.Vector3(1.06, 1, 0.905) },
+    uGlow: { value: new THREE.Vector3(1, 0.87, 0.7) },
     uExposureA: { value: new THREE.Vector3(1, 1, 1) },
     uRes: { value: new THREE.Vector2(1, 1) },
   };

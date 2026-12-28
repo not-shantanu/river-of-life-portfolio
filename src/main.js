@@ -522,7 +522,7 @@ async function start(renderer) {
   draw(clock, 0);
   await step('The river is ready', 1);
   $('[data-loader]').classList.add('ready');
-  if (import.meta.env.DEV) window.__river = { gsap, scroll, hub, enterWorld, leaveWorld, draw, renderer, quality, loadStudy, travel, get study() { return study; }, set entered(v) { entered = v; } };
+  if (import.meta.env.DEV) window.__river = { gsap, scroll, hub, compositor, enterWorld, leaveWorld, draw, renderer, quality, loadStudy, travel, get study() { return study; }, set entered(v) { entered = v; } };
 
   requestAnimationFrame((now) => {
     last = now;

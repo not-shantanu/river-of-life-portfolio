@@ -69,17 +69,17 @@ h1:focus-visible { outline: none; box-shadow: none; }
 .ui::before, .ui::after { content: ''; position: absolute; inset: 0 0 auto; height: 190px; z-index: -1; }
 /* Shade only where words sit: two corners above, a band under the river line, and a pool behind each
    chapter that comes and goes with it. The sun and its path stay bright. */
-.ui::before { background: radial-gradient(440px 150px at 0 0, rgb(8 34 42 / 0.66), transparent), radial-gradient(660px 130px at 100% 0, rgb(8 34 42 / 0.6), transparent); }
-.ui::after { inset: auto 0 0; background: linear-gradient(0deg, rgb(8 34 42 / 0.68), rgb(8 34 42 / 0.44) 74px, transparent); height: 150px; }
+.ui::before { background: radial-gradient(420px 150px at 0 0, rgb(20 56 70 / 0.56), transparent), radial-gradient(620px 130px at 100% 0, rgb(20 56 70 / 0.54), transparent); }
+.ui::after { inset: auto 0 0; background: linear-gradient(0deg, rgb(18 52 62 / 0.6), rgb(18 52 62 / 0.4) 74px, transparent); height: 150px; }
 .opening::before, .chapter::before {
   content: '';
   position: absolute;
   z-index: -1;
   inset: -90px -34% -130px -160px;
-  background: radial-gradient(closest-side, rgb(8 34 42 / 0.52), rgb(8 34 42 / 0.4) 45%, transparent);
+  background: radial-gradient(closest-side, rgb(18 50 58 / 0.48), rgb(18 50 58 / 0.38) 45%, transparent);
   pointer-events: none;
 }
-.chapter.sea::before { inset: -110px -26% -150px -240px; background: radial-gradient(closest-side, rgb(8 34 42 / 0.7), rgb(8 34 42 / 0.58) 50%, rgb(8 34 42 / 0.2) 78%, transparent); }
+.chapter.sea::before { inset: -110px -26% -150px -240px; background: radial-gradient(closest-side, rgb(18 54 68 / 0.68), rgb(18 54 68 / 0.56) 50%, rgb(18 54 68 / 0.2) 78%, transparent); }
 .top, .opening, .chapter, .river-nav { text-shadow: 0 1px 2px rgb(10 22 22 / 0.7), 0 0 16px rgb(10 22 22 / 0.6); }
 .ui .go { text-shadow: none; }
 .is-loading .ui, .in-world .ui, .reading .ui { opacity: 0; visibility: hidden; }

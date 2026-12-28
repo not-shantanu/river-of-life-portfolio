@@ -92,7 +92,7 @@ export function createBoat(shared) {
       back += (Math.max(-1, Math.min(1, 1 - Math.max(0, -way) * 260)) - back) * (1 - Math.exp(-dt * 2.5));
       this.trail *= Math.min(1, Math.abs(back) * 1.4);
       const w = Math.min(halfWidth(z) * 0.28, 2.4);
-      const x = riverX(z) + (Math.sin(t * 0.31) * w * 0.4 + w * 0.12) * (1 - portrait) - Math.exp(-(((progress - 0.05) / 0.05) ** 2)) * w * 0.75;
+      const x = riverX(z) + (Math.sin(t * 0.31) * w * 0.4 + w * 0.12) * (1 - portrait) - Math.exp(-(((progress - 0.05) / 0.05) ** 2)) * w * 0.75 + Math.exp(-(((progress - 0.654) / 0.05) ** 2)) * w * 0.45 * (1 - portrait);
       const heading = Math.atan2(riverX(z - 3) - riverX(z + 3), -6);
       sway += (Math.min(pace * 8, 0.25) - sway) * Math.min(1, dt * 2);
       mesh.position.set(x, -0.05 + Math.sin(t * 1.3) * 0.025, z);
