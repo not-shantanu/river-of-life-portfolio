@@ -7,7 +7,7 @@ const [name = 'shot', p = '0', wait = '3500', world = ''] = process.argv.slice(2
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME ?? '/usr/bin/google-chrome',
   headless: 'new',
-  args: [''--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1440,900'],
+  args: ['--enable-gpu', '--ignore-gpu-blocklist', '--window-size=1440,900'],
 });
 const page = await browser.newPage();
 await page.setViewport({ width: 1440, height: 900 });

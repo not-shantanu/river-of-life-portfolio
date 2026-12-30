@@ -8,6 +8,12 @@ Shantanu Khoraskar's portfolio: one sunny day on a river, from Nanded to the ope
 
 Add `?q=low`, `?q=mid` or `?q=high` to force a quality tier. Otherwise the site picks one from the GPU (`src/core/quality.js`) and then lowers or raises resolution to hold the frame rate.
 
+## Checking a change
+
+    npm test           # builds, then makes one short visit in Chrome
+
+It loads the river, begins, travels to a chapter, opens and closes About, steps inside and comes back. It stops at the first script error, missing file or step that does not happen. Set `CHROME=/path/to/chrome` if Chrome is not in its usual place. Without a graphics card it takes a few minutes.
+
 ## Where things live
 
 | To change | Edit |
