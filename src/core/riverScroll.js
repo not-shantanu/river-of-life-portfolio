@@ -76,10 +76,17 @@ export function createRiverScroll() {
   window.addEventListener('touchcancel', () => (touchY = null));
 
   window.addEventListener('keydown', (e) => {
+    // With Ctrl, Alt or Cmd the key belongs to the browser. A Mac never reports a key let go while Cmd
+    // is down, so a boat already under way stops here too instead of sailing on by itself.
+    if (e.ctrlKey || e.altKey || e.metaKey) {
+      held = 0;
+      return;
+    }
     if (e.target.closest?.('button, a, input')) {
       if (e.key === ' ' || e.key === 'Enter') return;
     }
-    const way = ['ArrowDown', 'PageDown', ' '].includes(e.key) ? 1 : ['ArrowUp', 'PageUp'].includes(e.key) ? -1 : 0;
+    // Shift and Space goes back, as on any page.
+    const way = e.key === ' ' ? (e.shiftKey ? -1 : 1) : ['ArrowDown', 'PageDown'].includes(e.key) ? 1 : ['ArrowUp', 'PageUp'].includes(e.key) ? -1 : 0;
     if (!way || scrollsItself(e)) return;
     // The first press nudges; holding travels at one steady speed whatever the key repeat rate is.
     if (!e.repeat) push(way * 0.012);
