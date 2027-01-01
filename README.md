@@ -10,9 +10,9 @@ Add `?q=low`, `?q=mid` or `?q=high` to force a quality tier. Otherwise the site 
 
 ## Checking a change
 
-    npm test           # tests the travel controls, builds, then makes one short visit in Chrome
+    npm test           # tests the travel controls and the sound switch, builds, then makes one short visit in Chrome
 
-`node --test scripts/scroll.test.mjs` runs only the first part: which keys move the boat, which way, and when it stops. It needs no browser and takes under a second.
+`node --test scripts/*.test.mjs` runs only the first part: which keys move the boat, which way, and when it stops; and that the sound switch copes with a browser that has no sound, and rests when it is off. It needs no browser and takes under a second.
 
 The visit loads the river, begins, travels to a chapter, opens and closes About, steps inside and comes back. It stops at the first script error, missing file or step that does not happen. Set `CHROME=/path/to/chrome` if Chrome is not in its usual place. Without a graphics card it takes a few minutes.
 

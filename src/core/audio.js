@@ -11,6 +11,7 @@ export function createAudio() {
   let enabled = false;
   let indoors = false;
   let chirpTimer;
+  let restTimer;
 
   // Each layer loops at its own length, with the tail faded over the head, so no seam or pattern is heard.
   function noiseBuffer(brown, seconds) {
@@ -108,6 +109,23 @@ export function createAudio() {
     loop(noiseBuffer(false, 8.3), wash, breath, surf, master);
   }
 
+  /** Some browsers have no sound to give. The river must still open, so that is an answer and not an error. */
+  function ready() {
+    if (ctx) return true;
+    try {
+      build();
+      return true;
+    } catch (e) {
+      console.warn('No sound on this device:', e);
+      ctx?.close().catch(() => {});
+      ctx = undefined;
+      return false;
+    }
+  }
+
+  // A browser may refuse to start sound; the next press of the button asks again.
+  const wake = () => ctx.resume().catch(() => {});
+
   function chirp() {
     if (!enabled || indoors || world > 2) return;
     const notes = 2 + Math.floor(Math.random() * 3);
@@ -136,7 +154,7 @@ export function createAudio() {
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
     if (document.hidden) ctx.suspend();
-    else if (enabled) ctx.resume();
+    else if (enabled) wake();
   });
 
   return {
@@ -144,11 +162,15 @@ export function createAudio() {
       return enabled;
     },
     toggle(force = !enabled) {
-      if (!ctx) build();
-      enabled = force;
-      ctx.resume();
-      master.gain.setTargetAtTime(enabled ? 0.32 : 0, ctx.currentTime, 0.6);
+      clearTimeout(restTimer);
       clearInterval(chirpTimer);
+      // Nothing to switch off, or nothing to switch on.
+      if (force ? !ready() : !ctx) return (enabled = false);
+      enabled = force;
+      if (enabled) wake();
+      // Off means off: once it has faded, stop making sound nobody hears, which would drain the battery.
+      else restTimer = setTimeout(() => ctx.suspend().catch(() => {}), 3000);
+      master.gain.setTargetAtTime(enabled ? 0.32 : 0, ctx.currentTime, 0.6);
       if (enabled) chirpTimer = setInterval(() => Math.random() < 0.45 && chirp(), 1800);
       return enabled;
     },
